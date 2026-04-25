@@ -33,6 +33,11 @@ add_action('admin_enqueue_scripts', function ($hook) {
      * - User edit/profile/create pages
      * - Plugin admin pages (identified by 'hscrm' in hook)
      */
+
+    if (!hscrm_user_can_manage_roles()) {
+        return;
+    }
+
     $load_assets = false;
 
     if (in_array($hook, ['user-edit.php', 'profile.php', 'user-new.php'], true)) {

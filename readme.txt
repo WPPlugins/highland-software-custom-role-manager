@@ -3,7 +3,7 @@ Contributors: jgrodgers
 Tags: user roles, role manager, capabilities, permissions, user management
 Requires at least: 5.4
 Tested up to: 6.9
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 Requires PHP: 7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,6 +13,8 @@ Manage multiple user roles, create custom roles, and control capabilities with a
 == Description ==
 
 Highland Software Custom Roles Manager extends WordPress role management by allowing administrators to create custom roles, assign multiple roles to users, and manage capabilities through an intuitive interface.
+
+This plugin follows WordPress best practices for role and capability management, including strict server-side validation and protection against unsafe capability assignment.
 
 == Features ==
 
@@ -54,6 +56,15 @@ No. Existing users retain their roles unless explicitly changed.
 
 == Changelog ==
 
+= 1.0.1 =
+* Security: Fixed a privilege escalation vulnerability in role assignment logic.
+* Security: Enforced strict server-side capability checks for role modifications.
+* Security: Prevented assignment of restricted capabilities such as manage_options.
+* Security: Hardened AJAX endpoints with capability and nonce validation.
+* Hardening: Improved role validation and synchronization logic.
+* Hardening: Added rate limiting to AJAX endpoints.
+* Props: Thanks to 0xherc1337 and Steven Stern (sterndata) for responsibly reporting the issue.
+
 = 1.0.0 =
 * Initial release
 * Multi-role assignment
@@ -61,6 +72,9 @@ No. Existing users retain their roles unless explicitly changed.
 * Capability management system
 
 == Upgrade Notice ==
+
+= 1.0.1 =
+Security update: fixes a role management vulnerability. All users are strongly encouraged to update immediately.
 
 = 1.0.0 =
 Initial release.

@@ -95,20 +95,20 @@ function hscrm_render_role_checkboxes($user){
 
         $is_checked = in_array($role_slug, $user_roles, true);
 
-            echo '<label style="display:block; margin-bottom:6px;">';
+        echo '<label style="display:block; margin-bottom:6px;">';
 
-            echo '<input type="checkbox"
-                name="hscrm_roles[]"
-                value="' . esc_attr($role_slug) . '" ';
+        echo '<input type="checkbox"
+            name="hscrm_roles[]"
+            value="' . esc_attr($role_slug) . '" ';
 
-            checked($is_checked, true);
-            disabled(!$can_promote);
+        checked($is_checked, true);
+        disabled(!$can_promote);
 
-            echo '>';
+        echo '>';
 
-            echo ' ' . esc_html(translate_user_role($role_data['name']));
+        echo ' ' . esc_html(translate_user_role($role_data['name']));
 
-            echo '</label>';
+        echo '</label>';
     }
 
     /**
@@ -131,7 +131,6 @@ function hscrm_render_role_checkboxes($user){
 
         foreach ($saved as $item) {
 
-            // GROUPING
             if (($item['type'] ?? '') === 'grouping' && !empty($item['groupName'])) {
                 echo '<div style="margin-top:10px; font-weight:bold;">'
                     . esc_html($item['groupName']) .
@@ -139,13 +138,11 @@ function hscrm_render_role_checkboxes($user){
                 continue;
             }
 
-            // SEPARATOR
             if (($item['type'] ?? '') === 'separator') {
                 echo '<div style="margin-top:10px;"><hr></div>';
                 continue;
             }
 
-            // ROLE
             if (($item['type'] ?? '') === 'role') {
                 $slug  = sanitize_key($item['roleSlug'] ?? '');
                 $label = sanitize_text_field($item['roleName'] ?? '');
@@ -193,29 +190,34 @@ add_action('user_register', 'hscrm_save_user_roles');
 
 function hscrm_save_user_roles($user_id) {
 
-    /**
-     * SECURITY: Capability check
-     */
+    $user_id = intval($user_id);
+    if ($user_id <= 0) {
+        return;
+    }
+
+    $user = get_userdata($user_id);
+    if (!$user) {
+        return;
+    }
+
+    if (!current_user_can('promote_users')) {
+        return;
+    }
+
     if (!current_user_can('edit_user', $user_id)) {
         return;
     }
 
-    /**
-     * SECURITY: Nonce verification
-     */
     if (
         !isset($_POST['hscrm_roles_nonce']) ||
         !wp_verify_nonce(
             sanitize_text_field(wp_unslash($_POST['hscrm_roles_nonce'])),
             'hscrm_save_user_roles'
-            )
+        )
     ) {
         return;
     }
 
-    /**
-     * Sanitize roles
-     */
     $raw_roles = [];
 
     if (isset($_POST['hscrm_roles']) && is_array($_POST['hscrm_roles'])) {
@@ -226,77 +228,67 @@ function hscrm_save_user_roles($user_id) {
     }
 
     if (!is_array($raw_roles)) {
-        return; // do not use wp_send_json_error in non-AJAX context
+        return;
     }
 
-    $roles = array_map(function ($role) {
-        return sanitize_key($role);
-    }, $raw_roles);
+    $roles = array_values(array_unique(array_filter($raw_roles)));
 
-    /**
-     * Setup
-     */
-    $user = new WP_User($user_id);
+    $editable_roles = get_editable_roles();
+
+    $roles = array_values(array_filter($roles, function ($role) use ($editable_roles) {
+        return isset($editable_roles[$role]);
+    }));
 
     $default_role = get_option('default_role', 'subscriber');
 
     $core_roles = ['administrator','editor','author','contributor','subscriber'];
 
-    /**
-     * Prevent removing ALL roles
-     */
     if (empty($roles)) {
-
-        // If user was administrator, keep it
-        if (in_array('administrator', $user->roles, true)) {
+        if (in_array('administrator', (array) $user->roles, true)) {
             $roles = ['administrator'];
         } else {
             $roles = [$default_role];
         }
     }
 
-    /**
-     * Ensure at least one core role remains
-     */
     $has_core = array_intersect($roles, $core_roles);
 
     if (empty($has_core)) {
         $roles[] = $default_role;
     }
 
-    /**
-     * Ensure at least one valid role exists
-     */
-    $roles = array_values(array_unique(array_filter($roles)));
+    $roles = array_values(array_unique(array_filter($roles, function ($role) {
+        return is_string($role) && get_role($role) !== null;
+    })));
 
-    /**
-     * Save to user meta (custom roles system)
-     */
-    update_user_meta($user_id, 'hscrm_custom_roles', $roles);
+    if (empty($roles)) {
+        return;
+    }
 
-    /**
-     * Assign primary role (WordPress compatibility)
-     * Only assign the FIRST role as primary
-     */
-    $primary_role = $roles[0] ?? $default_role;
+    $primary_role = $roles[0];
 
-    /**
-     * Prevent assigning invalid or empty role
-     */
     if (!get_role($primary_role)) {
         $primary_role = $default_role;
     }
 
-    /**
-     * Apply role safely
-     */
+    $final_roles = array_values(array_unique(array_filter($roles)));
+
+    if (!in_array($primary_role, $final_roles, true)) {
+        array_unshift($final_roles, $primary_role);
+    }
+
+    error_log(sprintf(
+        'HSCRM: User %d changed roles for user %d to: %s',
+        get_current_user_id(),
+        $user_id,
+        implode(',', $final_roles)
+    ));
+
+    update_user_meta($user_id, 'hscrm_custom_roles', $final_roles);
+
     $user->set_role($primary_role);
 
-    /**
-     * OPTIONAL HARDENING:
-     * Re-add additional roles (if you want true multi-role support at WP level)
-     */
-    foreach ($roles as $role) {
+    foreach ($final_roles as $role) {
         if ($role !== $primary_role && get_role($role)) {
             $user->add_role($role);
         }

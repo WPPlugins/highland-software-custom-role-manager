@@ -325,10 +325,10 @@ const hscrmEvents = {
         return;
       }
 
-      // Empty guard
-      if (!Array.isArray(rows) || !rows.length) {
+      // Empty guard (allow empty array, only block invalid data)
+      if (!Array.isArray(rows)) {
         hscrmNotify.error(
-          __("No roles to save", "highland-software-custom-role-manager")
+          __("Invalid data", "highland-software-custom-role-manager")
         );
 
         jQuery("html, body").animate(
@@ -339,11 +339,10 @@ const hscrmEvents = {
         return;
       }
 
-      // Validate once
-      if (!hscrmData.checkDuplicates()) {
+      // Validate only when roles exist
+      if (rows.length && !hscrmData.checkDuplicates()) {
         return;
       }
-
       btn
         .prop("disabled", true)
         .text(__("Saving...", "highland-software-custom-role-manager"));

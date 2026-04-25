@@ -60,9 +60,9 @@ const hscrmUI = {
    */
   addRow(rowCount, isLoading, announce, cb) {
     hscrmAjax.request({ action: "hscrm_add_row", idx: rowCount }, (res) => {
-      if (!res || !res.message) return;
+      if (!res || !res.html) return;
 
-      const el = jQuery(res.message);
+      const el = jQuery(res.html);
 
       // ALWAYS append
       jQuery("#hscrm-options-container").append(el);

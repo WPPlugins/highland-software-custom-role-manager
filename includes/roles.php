@@ -128,7 +128,13 @@ function hscrm_sync_roles($saved_roles){
              * - Capabilities come from UI, must be trusted or validated upstream
              */
             foreach ($caps as $cap) {
-                $cap_array[sanitize_key($cap)] = true;
+                $cap = sanitize_key($cap);
+
+                if ($cap === 'manage_options') {
+                    continue;
+                }
+
+                $cap_array[$cap] = true;
             }
 
             add_role($slug, $name, $cap_array);

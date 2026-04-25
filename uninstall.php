@@ -16,7 +16,9 @@
  * - Plugin environment is NOT fully loaded here
  * - Only use WordPress core functions that are safe in uninstall context
  */
-
+if (!defined('ABSPATH')) {
+    exit;
+}
 /**
  * Prevent direct access
  *
@@ -54,65 +56,91 @@ if (!$hscrm_preserve) {
      */
     $hscrm_saved = get_option('hscrm_roles', []);
 
-    if (is_array($hscrm_saved)) {
+    if (!is_array($hscrm_saved)) {
+        $hscrm_saved = [];
+    }
 
-        /**
-         * Collect custom role slugs first
-         *
-         * This avoids repeated user loops for each role
-         */
-        $hscrm_custom_roles = [];
+    /**
+     * Collect custom role slugs first
+     *
+     * This avoids repeated user loops for each role
+     */
+    $hscrm_custom_roles = [];
 
-        foreach ($hscrm_saved as $hscrm_row) {
+    foreach ($hscrm_saved as $hscrm_row) {
 
-            // Skip non-role entries (e.g., groupings)
-            if (($hscrm_row['type'] ?? '') !== 'role') {
-                continue;
-            }
-
-            $hscrm_slug = sanitize_key($hscrm_row['roleSlug'] ?? '');
-
-            // Skip invalid or default roles
-            if (!$hscrm_slug || in_array($hscrm_slug, $default_roles, true)) {
-                continue;
-            }
-
-            $hscrm_custom_roles[] = $hscrm_slug;
+        // Skip invalid rows
+        if (!is_array($hscrm_row)) {
+            continue;
         }
 
-        /**
-         * Remove custom roles from all users
-         *
-         * Edge case:
-         * - Users may still have roles assigned that are about to be removed
-         * - We remove them first to prevent orphaned role assignments
-         */
-        if (!empty($hscrm_custom_roles)) {
+        // Skip non-role entries (e.g., groupings)
+        if (($hscrm_row['type'] ?? '') !== 'role') {
+            continue;
+        }
 
-            $hscrm_users = get_users();
+        $hscrm_slug = sanitize_key($hscrm_row['roleSlug'] ?? '');
 
-            foreach ($hscrm_users as $hscrm_user) {
+        // Skip invalid or default roles
+        if (!$hscrm_slug || in_array($hscrm_slug, $hscrm_default_roles, true)) {
+            continue;
+        }
 
-                $hscrm_user_obj = new WP_User($hscrm_user->ID);
-                $hscrm_user_roles = $hscrm_user_obj->roles;
+        // Ensure role actually exists before processing
+        if (!get_role($hscrm_slug)) {
+            continue;
+        }
 
-                foreach ($hscrm_user_roles as $hscrm_role) {
+        $hscrm_custom_roles[] = $hscrm_slug;
+    }
 
-                    if (in_array($hscrm_role, $hscrm_custom_roles, true)) {
-                        $hscrm_user_obj->remove_role($hscrm_role);
-                    }
+    // Normalize role list
+    $hscrm_custom_roles = array_values(array_unique($hscrm_custom_roles));
+
+    /**
+     * Remove custom roles from all users
+     *
+     * Edge case:
+     * - Users may still have roles assigned that are about to be removed
+     * - We remove them first to prevent orphaned role assignments
+     */
+    if (!empty($hscrm_custom_roles)) {
+
+        // Use efficient user query (IDs only)
+        $hscrm_user_query = new WP_User_Query([
+            'fields' => 'ID',
+            'number' => -1
+        ]);
+
+        $hscrm_user_ids = $hscrm_user_query->get_results();
+
+        foreach ($hscrm_user_ids as $hscrm_user_id) {
+
+            $hscrm_user_obj = new WP_User($hscrm_user_id);
+
+            foreach ((array) $hscrm_user_obj->roles as $hscrm_role) {
+
+                if (in_array($hscrm_role, $hscrm_custom_roles, true)) {
+                    $hscrm_user_obj->remove_role($hscrm_role);
                 }
             }
 
             /**
-             * Remove roles from WordPress
-             *
-             * Important:
-             * - Only remove roles AFTER user cleanup
+             * Ensure user still has at least one role
              */
-            foreach ($hscrm_custom_roles as $hscrm_role_slug) {
-                remove_role($hscrm_role_slug);
+            if (empty($hscrm_user_obj->roles)) {
+                $hscrm_user_obj->set_role(get_option('default_role', 'subscriber'));
             }
+        }
+
+        /**
+         * Remove roles from WordPress
+         *
+         * Important:
+         * - Only remove roles AFTER user cleanup
+         */
+        foreach ($hscrm_custom_roles as $hscrm_role_slug) {
+            remove_role($hscrm_role_slug);
         }
     }
 }
