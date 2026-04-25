@@ -1,0 +1,79 @@
+<?php
+/**
+ * Plugin Name: Highland Software Custom Role Manager
+ * Plugin URI:  https://highland-software.com/highland-software-custom-roles-manager
+ * Description: Extend WordPress role management by allowing administrators to create custom roles and assign multiple roles to users. Includes a visual builder interface with drag-and-drop ordering and capability controls.
+ * Version:     1.0.0
+ * Author:      James Rodgers
+ * Author URI:  https://highland-software.com
+ * Text Domain: highland-software-custom-role-manager
+ * Domain Path: /languages
+ * Requires at least: 5.4
+ * Requires PHP: 7.2
+ * Tested up to: 6.9
+ * License: GPL-2.0-or-later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ */
+
+/**
+ * Prevent direct access to this file.
+ * Ensures the plugin only runs within the WordPress environment.
+ */
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * Plugin constants
+ *
+ * HSCRM_PATH: Absolute filesystem path to plugin directory
+ * HSCRM_URL:  Public URL to plugin directory
+ *
+ * These are used throughout the plugin for includes and asset loading.
+ */
+define('HSCRM_PATH', plugin_dir_path(__FILE__));
+define('HSCRM_URL', plugin_dir_url(__FILE__));
+define('HSCRM_VERSION', '1.0.0');
+/**
+ * Plugin activation hook
+ *
+ * Stores install timestamp for potential future use
+ * (e.g., migrations, analytics, version upgrades)
+ *
+ * SECURITY:
+ * - No user input involved
+ *
+ * IMPORTANT:
+ * - Must reference the correct main plugin file
+ */
+register_activation_hook(__FILE__, 'hscrm_activate');
+
+function hscrm_activate() {
+    if (!get_option('hscrm_install_time')) {
+        update_option('hscrm_install_time', time());
+    }
+}
+
+/**
+ * Load core plugin modules
+ *
+ * Each file is responsible for a specific part of the plugin:
+ *
+ * init.php         - bootstrapping and core hooks
+ * assets.php       - script and style registration/enqueue
+ * ajax.php         - AJAX handlers for builder UI
+ * roles.php        - role creation and management logic
+ * capabilities.php - capability definitions and mapping
+ * user-ui.php      - user profile UI (multi-role selection)
+ * admin-page.php   - admin interface for role builder
+ *
+ * Security note:
+ * Using require_once ensures files are only included once and prevents redeclaration errors.
+ */
+require_once HSCRM_PATH . 'includes/init.php';
+require_once HSCRM_PATH . 'includes/assets.php';
+require_once HSCRM_PATH . 'includes/ajax.php';
+require_once HSCRM_PATH . 'includes/roles.php';
+require_once HSCRM_PATH . 'includes/capabilities.php';
+require_once HSCRM_PATH . 'includes/user-ui.php';
+require_once HSCRM_PATH . 'includes/admin-page.php';

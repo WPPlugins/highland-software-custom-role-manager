@@ -1,0 +1,157 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: HS Multiple Custom Roles\n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: de_DE\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Domain: hsmcr\n"
+"X-Generator: Poedit 3.9\n"
+
+msgid "Skip to roles"
+msgstr "Zu Rollen springen"
+
+msgid "This capability grants elevated permissions usually reserved for an administrator and should be used with caution."
+msgstr "Diese Fähigkeit gewährt erhöhte Berechtigungen, die normalerweise Administratoren vorbehalten sind, und sollte mit Vorsicht verwendet werden."
+
+msgid "Saving..."
+msgstr "Speichern..."
+
+msgid "Please fix the following errors:"
+msgstr "Bitte beheben Sie die folgenden Fehler:"
+
+msgid "HS Multiple Custom Roles"
+msgstr "HS Mehrere benutzerdefinierte Rollen"
+
+msgid "Use arrow keys to reorder items. Press up or down to move."
+msgstr "Verwenden Sie die Pfeiltasten, um Elemente neu zu ordnen."
+
+msgid "Enjoying HS Multiple Custom Roles?"
+msgstr "Gefällt Ihnen HS Mehrere benutzerdefinierte Rollen?"
+
+msgid "Support development:"
+msgstr "Unterstützen Sie die Entwicklung:"
+
+msgid "This capability is restricted and cannot be changed."
+msgstr "Diese Fähigkeit ist eingeschränkt und kann nicht geändert werden."
+
+msgid "Warning:"
+msgstr "Warnung:"
+
+msgid "Changing an existing role slug will create a new role. Users assigned to the original role will lose access unless reassigned."
+msgstr "Das Ändern eines Rollen-Slugs erstellt eine neue Rolle. Benutzer verlieren den Zugriff, wenn sie nicht neu zugewiesen werden."
+
+msgid "Preserve custom roles on uninstall"
+msgstr "Benutzerdefinierte Rollen beim Deinstallieren beibehalten"
+
+msgid "Add Role"
+msgstr "Rolle hinzufügen"
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Role Item"
+msgstr "Rollenelement"
+
+msgid "Remove"
+msgstr "Entfernen"
+
+msgid "Select"
+msgstr "Auswählen"
+
+msgid "Role"
+msgstr "Rolle"
+
+msgid "Grouping"
+msgstr "Gruppe"
+
+msgid "Separator"
+msgstr "Trenner"
+
+msgid "Role Name"
+msgstr "Rollenname"
+
+msgid "Group Name"
+msgstr "Gruppenname"
+
+msgid "Role Slug"
+msgstr "Rollen-Slug"
+
+msgid "Lowercase letters, numbers, underscores only"
+msgstr "Nur Kleinbuchstaben, Zahlen und Unterstriche"
+
+msgid "Changing this slug after users are assigned will break their role assignment."
+msgstr "Das Ändern dieses Slugs bricht bestehende Zuweisungen."
+
+msgid "Show Capabilities"
+msgstr "Fähigkeiten anzeigen"
+
+msgid "Unauthorized"
+msgstr "Nicht autorisiert"
+
+msgid "Invalid data format"
+msgstr "Ungültiges Datenformat"
+
+msgid "Role name is required"
+msgstr "Rollenname ist erforderlich"
+
+msgid "Invalid role slug"
+msgstr "Ungültiger Rollen-Slug"
+
+msgid "Duplicate role slug"
+msgstr "Doppelter Rollen-Slug"
+
+msgid "Duplicate role name"
+msgstr "Doppelter Rollenname"
+
+msgid "Default role cannot be modified"
+msgstr "Standardrolle kann nicht geändert werden"
+
+msgid "Roles saved successfully"
+msgstr "Rollen erfolgreich gespeichert"
+
+msgid "Permission denied"
+msgstr "Zugriff verweigert"
+
+msgid "Roles"
+msgstr "Rollen"
+
+msgid "WP Default Roles"
+msgstr "Standardrollen"
+
+msgid "Custom Roles"
+msgstr "Benutzerdefinierte Rollen"
+
+msgid "HS Roles"
+msgstr "HS Rollen"
+
+msgid "No roles to save"
+msgstr "Keine Rollen zum Speichern"
+
+msgid "Saved"
+msgstr "Gespeichert"
+
+msgid "Hide Capabilities"
+msgstr "Fähigkeiten ausblenden"
+
+msgid "Row removed"
+msgstr "Zeile entfernt"
+
+msgid "Validation errors occurred"
+msgstr "Validierungsfehler sind aufgetreten"
+
+msgid "Save failed"
+msgstr "Speichern fehlgeschlagen"
+
+msgid "Error saving"
+msgstr "Fehler beim Speichern"
+
+msgid "Server error"
+msgstr "Serverfehler"
+
+msgid "Error – Retry"
+msgstr "Fehler – Erneut versuchen"
