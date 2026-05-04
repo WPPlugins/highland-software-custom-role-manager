@@ -184,6 +184,11 @@ function hscrm_sync_roles($saved_roles){
 
             if (!$role_obj->has_cap($cap)) {
                 $role_obj->add_cap($cap);
+
+                hscrm_log_event('cap_added', [
+                    'role' => $slug,
+                    'capability' => $cap,
+                ]);
             }
         }
 
@@ -202,6 +207,11 @@ function hscrm_sync_roles($saved_roles){
 
             if (!in_array($cap, $caps, true)) {
                 $role_obj->remove_cap($cap);
+
+                hscrm_log_event('cap_removed', [
+                    'role' => $slug,
+                    'capability' => $cap,
+                ]);
             }
         }
     }

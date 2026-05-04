@@ -166,7 +166,7 @@ add_action('wp_ajax_hscrm_add_row', function(){
 /* =========================
    LOAD ROLES
 ========================= */
-add_action('wp_ajax_hscrm_load_roles', function(){
+add_action('wp_ajax_hscrm_load_roles', function () {
 
     check_ajax_referer('hscrm_ajax_nonce', 'nonce');
 
@@ -175,15 +175,87 @@ add_action('wp_ajax_hscrm_load_roles', function(){
         wp_die();
     }
 
-    //hscrm_rate_limit('load_roles');
+    // Core roles to exclude
+    $core_roles = ['administrator','editor','author','contributor','subscriber'];
 
-    $data = get_option('hscrm_roles', []);
+    // 1. Get real WP roles
+    $wp_roles = wp_roles();
+    $all_roles = is_object($wp_roles) ? $wp_roles->roles : [];
 
-    if (!is_array($data)) {
-        $data = [];
+    // 2. Filter out core roles
+    $all_roles = array_filter($all_roles, function ($role, $key) use ($core_roles) {
+        return !in_array($key, $core_roles, true);
+    }, ARRAY_FILTER_USE_BOTH);
+
+    // 3. Get saved config (layout structure)
+    $config = get_option('hscrm_roles', []);
+    if (!is_array($config)) {
+        $config = [];
     }
 
-    wp_send_json_success($data);
+    $output = [];
+    $used_roles = [];
+
+    // 4. Loop config (preserve structure)
+    foreach ($config as $item) {
+
+        // ROLE ITEM
+        if (($item['type'] ?? '') === 'role') {
+
+            $role_key = $item['roleSlug'] ?? '';
+
+            if (isset($all_roles[$role_key])) {
+
+                $caps = array_keys(array_filter($all_roles[$role_key]['capabilities'] ?? []));
+                $caps = array_values(array_filter($caps, function($cap) {
+                    return $cap !== 'hscrm_managed';
+                }));
+
+                $output[] = [
+                    'type' => 'role',
+                    'key'  => $role_key,
+                    'name' => $all_roles[$role_key]['name'],
+                    'capabilities' => $caps,
+                    'settings' => $item
+                ];
+
+                $used_roles[] = $role_key;
+            }
+
+        } else {
+            // ✅ KEEP grouping / separator EXACTLY as saved
+            $output[] = $item;
+        }
+    }
+
+    // 5. Append roles not in config
+    foreach ($all_roles as $role_key => $role) {
+
+        if (in_array($role_key, $used_roles, true)) {
+            continue;
+        }
+
+        $caps = array_keys(array_filter($role['capabilities'] ?? []));
+        $caps = array_values(array_filter($caps, function($cap) {
+            return $cap !== 'hscrm_managed';
+        }));
+
+        $output[] = [
+            'type' => 'role',
+            'key'  => $role_key,
+            'name' => $role['name'],
+            'capabilities' => $caps,
+            'settings' => [
+                'order'  => 999,
+                'hidden' => false
+            ]
+        ];
+    }
+
+    // 6. OPTIONAL: Only sort roles if you want — BUT
+    // ⚠️ DO NOT uasort full structure (it breaks groupings)
+
+    wp_send_json_success($output);
     wp_die();
 });
 

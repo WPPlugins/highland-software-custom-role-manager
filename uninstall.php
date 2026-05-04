@@ -152,3 +152,15 @@ if (!$hscrm_preserve) {
  */
 delete_option('hscrm_roles');
 delete_option('hscrm_preserve_roles_on_uninstall');
+
+/**
+ * Remove logging table
+ *
+ * This deletes all audit logs created by the plugin.
+ */
+global $wpdb;
+
+$hscrm_logs_table = $wpdb->prefix . 'hscrm_logs';
+
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+$wpdb->query("DROP TABLE IF EXISTS {$hscrm_logs_table}");

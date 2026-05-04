@@ -3,7 +3,7 @@ Contributors: jgrodgers
 Tags: user roles, role manager, capabilities, permissions, user management
 Requires at least: 5.4
 Tested up to: 6.9
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 Requires PHP: 7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -16,6 +16,8 @@ Highland Software Custom Roles Manager extends WordPress role management by allo
 
 This plugin follows WordPress best practices for role and capability management, including strict server-side validation and protection against unsafe capability assignment.
 
+Version 1.0.2 introduces a logging system for tracking role and capability changes, along with improvements to role loading and synchronization.
+
 == Features ==
 
 * Create and manage unlimited custom roles
@@ -23,6 +25,7 @@ This plugin follows WordPress best practices for role and capability management,
 * Group roles for better organization
 * Drag-and-drop role ordering
 * Capability management with toggle interface
+* Role and capability change logging (audit trail)
 * Protection against unsafe capability assignment
 * Replace the default role dropdown with a checkbox-based interface
 
@@ -47,6 +50,9 @@ Yes, sensitive capabilities such as `manage_options` are restricted.
 = Will this plugin affect existing users? =
 No. Existing users retain their roles unless explicitly changed.
 
+= What does the logging system track? =
+The plugin logs role and capability changes, including who made the change and when it occurred.
+
 == Screenshots ==
 
 1. Role builder interface
@@ -55,6 +61,12 @@ No. Existing users retain their roles unless explicitly changed.
 4. Grouped roles display
 
 == Changelog ==
+
+= 1.0.2 =
+* Feature: Added logging system for role and capability changes (audit trail).
+* Improvement: Logs include user, action, and context for better traceability.
+* Fix: Resolved issue where existing custom roles were not displayed on load.
+* Improvement: Enhanced role synchronization to correctly merge stored configuration with WordPress roles.
 
 = 1.0.1 =
 * Security: Fixed a privilege escalation vulnerability in role assignment logic.
@@ -72,6 +84,9 @@ No. Existing users retain their roles unless explicitly changed.
 * Capability management system
 
 == Upgrade Notice ==
+
+= 1.0.2 =
+Adds logging for role and capability changes and fixes an issue where existing custom roles were not displayed. Recommended update.
 
 = 1.0.1 =
 Security update: fixes a role management vulnerability. All users are strongly encouraged to update immediately.

@@ -46,10 +46,14 @@ function hscrm_get_capabilities_html(){
 
 				foreach ($role['capabilities'] as $cap => $val) {
 
-					/**
-					 * Store capability as key to ensure uniqueness
-					 */
-					$all_caps[sanitize_key($cap)] = true;
+					$cap = sanitize_key($cap);
+
+					// ❌ Skip internal/system capabilities
+					if ($cap === 'hscrm_managed') {
+						continue;
+					}
+
+					$all_caps[$cap] = true;
 				}
 			}
 		}

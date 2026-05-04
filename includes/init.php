@@ -61,4 +61,18 @@ add_action('admin_menu', function () {
         'hscrm_page'
     );
 
+    add_submenu_page(
+        'hscrm_options',
+        esc_html__('Role Manager Logs', 'highland-software-custom-role-manager'),
+        esc_html__('Role Logs', 'highland-software-custom-role-manager'),
+        'manage_options',
+        'hscrm-logs',
+        'hscrm_render_logs_page'
+    );
+
+
 });
+
+
+
+

@@ -3,7 +3,7 @@
  * Plugin Name: Highland Software Custom Role Manager
  * Plugin URI:  https://highland-software.com/highland-software-custom-roles-manager
  * Description: Extend WordPress role management by allowing administrators to create custom roles and assign multiple roles to users. Includes a visual builder interface with drag-and-drop ordering and capability controls.
- * Version:     1.0.1
+ * Version:     1.0.2
  * Author:      James Rodgers
  * Author URI:  https://highland-software.com
  * Text Domain: highland-software-custom-role-manager
@@ -52,6 +52,34 @@ function hscrm_activate() {
     if (!get_option('hscrm_install_time')) {
         update_option('hscrm_install_time', time());
     }
+
+    global $wpdb;
+
+    $table = $wpdb->prefix . 'hscrm_logs';
+    $charset = $wpdb->get_charset_collate();
+
+    require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+    $sql = "CREATE TABLE $table (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        time DATETIME NOT NULL,
+        user_id BIGINT UNSIGNED DEFAULT NULL,
+        user_name VARCHAR(60) DEFAULT '',
+        action VARCHAR(50) NOT NULL,
+        target_user_id BIGINT UNSIGNED DEFAULT NULL,
+        role VARCHAR(100) DEFAULT '',
+        capability VARCHAR(100) DEFAULT '',
+        ip_address VARCHAR(45) DEFAULT '',
+        screen VARCHAR(100) DEFAULT '',
+        source VARCHAR(100) DEFAULT '',
+        meta LONGTEXT NULL,
+        PRIMARY KEY (id),
+        KEY action (action),
+        KEY user_id (user_id),
+        KEY target_user_id (target_user_id)
+    ) $charset;";
+
+    dbDelta($sql);
 }
 
 /**
@@ -70,6 +98,8 @@ function hscrm_activate() {
  * Security note:
  * Using require_once ensures files are only included once and prevents redeclaration errors.
  */
+
+require_once HSCRM_PATH . 'includes/logger.php';
 require_once HSCRM_PATH . 'includes/helpers.php';
 require_once HSCRM_PATH . 'includes/init.php';
 require_once HSCRM_PATH . 'includes/assets.php';

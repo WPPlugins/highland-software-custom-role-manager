@@ -91,51 +91,71 @@ const hscrm = {
     hscrmAjax.request({ action: "hscrm_load_roles" }, function (data) {
       container.empty();
 
-      if (!Array.isArray(data) || !data.length) {
-        return;
-      }
+      // Normalize object → array
+      const roles = Array.isArray(data) ? data : Object.values(data);
 
-      // Preserve order
-      let rows = new Array(data.length);
+      if (!roles.length) return;
+
+      // Ensure order is respected
+      roles.sort((a, b) => {
+        return (a.settings?.order ?? 999) - (b.settings?.order ?? 999);
+      });
+
+      let rows = new Array(roles.length);
       let completed = 0;
 
-      data.forEach(function (item, index) {
+      roles.forEach(function (item, index) {
         hscrmUI.addRow(index, true, null, function (row) {
           if (!row) return;
 
-          // Set type FIRST (controls visibility)
+          // Set type FIRST (controls which fields are visible)
           const select = row.find(".option-type");
           select.val(item.type).trigger("change");
 
-          // Populate values (safe now, no async needed)
+          // -----------------------------
+          // ROLE
+          // -----------------------------
           if (item.type === "role") {
-            row.find(".role-name").val(item.roleName || "");
-            row.find(".role-slug").val(item.roleSlug || "");
+            row.find(".role-name").val(item.name || "");
+            row.find(".role-slug").val(item.key || "");
 
             if (Array.isArray(item.capabilities)) {
               item.capabilities.forEach((cap) => {
                 row.find(`input[value="${cap}"]`).prop("checked", true);
               });
             }
+
+            if (item.settings?.hidden) {
+              row.find(".role-hidden").prop("checked", true);
+            }
           }
 
+          // -----------------------------
+          // GROUPING
+          // -----------------------------
           if (item.type === "grouping") {
             row.find(".group-name").val(item.groupName || "");
+          }
+
+          // -----------------------------
+          // SEPARATOR (if you use it)
+          // -----------------------------
+          if (item.type === "separator") {
+            // No fields needed usually, but leave this for clarity
           }
 
           // Store in correct index
           rows[index] = row;
           completed++;
 
-          // When all rows are ready → render in order
-          if (completed === data.length) {
+          // Render when all rows are ready
+          if (completed === roles.length) {
             container.empty();
 
             rows.forEach(function (r) {
               if (r) container.append(r);
             });
 
-            // Re-init sortable AFTER DOM rebuild
             container.sortable({
               items: "> .draggable-item",
               handle: ".hscrm-drag-handle",

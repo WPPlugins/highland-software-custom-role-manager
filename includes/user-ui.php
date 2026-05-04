@@ -196,6 +196,8 @@ function hscrm_save_user_roles($user_id) {
     }
 
     $user = get_userdata($user_id);
+    
+
     if (!$user) {
         return;
     }
@@ -273,16 +275,35 @@ function hscrm_save_user_roles($user_id) {
 
     $final_roles = array_values(array_unique(array_filter($roles)));
 
+    // Capture previous roles BEFORE mutation
+    $previous_roles = (array) $user->roles;
+
+    // Detect changes
+    $added_roles   = array_diff($final_roles, $previous_roles);
+    $removed_roles = array_diff($previous_roles, $final_roles);
+
+    // Fire per-role actions
+    foreach ($added_roles as $role) {
+        do_action('hscrm_role_added_to_user', $user_id, $role, $previous_roles, $final_roles);
+    }
+
+    foreach ($removed_roles as $role) {
+        do_action('hscrm_role_removed_from_user', $user_id, $role, $previous_roles, $final_roles);
+    }
+
+    // Optional: summary hook
+    do_action(
+        'hscrm_user_roles_updated',
+        $user_id,
+        $added_roles,
+        $removed_roles,
+        $previous_roles,
+        $final_roles
+    );
+
     if (!in_array($primary_role, $final_roles, true)) {
         array_unshift($final_roles, $primary_role);
     }
-
-    error_log(sprintf(
-        'HSCRM: User %d changed roles for user %d to: %s',
-        get_current_user_id(),
-        $user_id,
-        implode(',', $final_roles)
-    ));
 
     update_user_meta($user_id, 'hscrm_custom_roles', $final_roles);
 
