@@ -152,6 +152,7 @@ add_action('wp_ajax_hscrm_add_row', function(){
 	<!-- Capabilities Grid -->
 	<?php
 	    echo '<div id="caps_'.esc_attr($idx).'" class="hscrm-cap-grid" style="display:none;">';
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo hscrm_get_capabilities_html();
         echo '</div>';
     ?>

@@ -34,25 +34,66 @@ function hscrm_render_role_checkboxes($user){
     $can_promote = current_user_can('promote_users');
 
     /**
-     * Determine user roles context
-     *
-     * EDGE CASE:
-     * - New user screen has no user object
+     * Validate permissions
      */
     if (is_object($user) && isset($user->ID)) {
 
         if (!current_user_can('edit_user', $user->ID)) {
             return;
         }
+    }
+
+    /**
+     * =====================================================
+     * USER ROLES
+     * =====================================================
+     */
+
+    $user_roles = [];
+
+    if (is_object($user) && isset($user->ID)) {
+
+        /**
+         * Real WP roles
+         */
+        $user_roles = (array) $user->roles;
+
+        /**
+         * Merge legacy/custom meta
+         */
+        $meta_roles = get_user_meta($user->ID, 'hscrm_custom_roles', true);
+
+        if (is_array($meta_roles)) {
+            $user_roles = array_merge($user_roles, $meta_roles);
+        }
+
+        $user_roles = array_values(
+            array_unique(
+                array_filter($user_roles)
+            )
+        );
 
     } else {
+
         $default_role = get_option('default_role', 'subscriber');
+
         $user_roles = [$default_role];
     }
 
     /**
-     * Load saved custom roles
+     * =====================================================
+     * LOAD ALL ROLES
+     * =====================================================
      */
+
+    $wp_roles = get_editable_roles();
+
+    /**
+     * =====================================================
+     * LOAD SAVED UI CONFIG
+     * =====================================================
+     */
+
     $saved = get_option('hscrm_roles', []);
 
     if (!is_array($saved)) {
@@ -60,124 +101,350 @@ function hscrm_render_role_checkboxes($user){
     }
 
     /**
-     * Load user roles from custom meta
+     * =====================================================
+     * TRACK RENDERED ROLES
+     * =====================================================
      */
-    $user_roles = is_object($user) && isset($user->ID)
-        ? get_user_meta($user->ID, 'hscrm_custom_roles', true)
-        : [];
 
-    if (!is_array($user_roles)) {
-        $user_roles = [];
-    }
+    $rendered_roles = [];
 
-    echo '<table class="hscrm-role-table" style="display:none;">';
+    /**
+     * =====================================================
+     * CORE WORDPRESS ROLES
+     * =====================================================
+     */
+
+    $core_roles = [
+        'administrator',
+        'editor',
+        'author',
+        'contributor',
+        'subscriber'
+    ];
+
+    /**
+     * =====================================================
+     * UI START
+     * =====================================================
+     */
+
+    echo '<table class="hscrm-role-table">';
+
     echo '<tr class="hscrm-role-row">';
-    echo '<th scope="row"><label>' . esc_html__('Roles','highland-software-custom-role-manager') . '</label></th>';
+
+    echo '<th scope="row">';
+    echo '<label>' . esc_html__('Roles','highland-software-custom-role-manager') . '</label>';
+    echo '</th>';
+
     echo '<td>';
 
     /**
      * =====================================================
-     * 1. DEFAULT WORDPRESS ROLES
+     * RENDER CORE ROLES FIRST
      * =====================================================
      */
-    echo '<div style="font-weight:bold; margin-bottom:6px;">' . esc_html__('WP Default Roles','highland-software-custom-role-manager') . '</div>';
 
-    $wp_roles = get_editable_roles();
+    echo '<div style="
+        font-weight:bold;
+        margin-bottom:6px;
+    ">';
 
-    $default_role_slugs = ['administrator','editor','author','contributor','subscriber'];
-
-    $wp_roles = array_intersect_key(
-        $wp_roles,
-        array_flip($default_role_slugs)
+    echo esc_html__(
+        'WP Default Roles',
+        'highland-software-custom-role-manager'
     );
 
-    foreach ($wp_roles as $role_slug => $role_data) {
+    echo '</div>';
 
-        $is_checked = in_array($role_slug, $user_roles, true);
+    foreach ($core_roles as $role_slug) {
 
-        echo '<label style="display:block; margin-bottom:6px;">';
+        if (!isset($wp_roles[$role_slug])) {
+            continue;
+        }
+
+        $rendered_roles[] = $role_slug;
+
+        $label = $wp_roles[$role_slug]['name'];
+
+        $is_checked = in_array(
+            $role_slug,
+            $user_roles,
+            true
+        );
+
+        echo '<label style="
+            display:block;
+            margin-bottom:6px;
+        ">';
 
         echo '<input type="checkbox"
             name="hscrm_roles[]"
             value="' . esc_attr($role_slug) . '" ';
 
         checked($is_checked, true);
+
         disabled(!$can_promote);
 
         echo '>';
 
-        echo ' ' . esc_html(translate_user_role($role_data['name']));
+        echo ' ' . esc_html(
+            translate_user_role($label)
+        );
 
         echo '</label>';
     }
 
     /**
      * =====================================================
-     * 2. CUSTOM ROLES + GROUPINGS
+     * RENDER SAVED CUSTOM STRUCTURE
      * =====================================================
      */
-    $has_custom_roles = false;
+
+    $printed_custom_heading = false;
 
     foreach ($saved as $item) {
-        if (($item['type'] ?? '') === 'role') {
-            $has_custom_roles = true;
-            break;
+
+        $type = sanitize_key($item['type'] ?? '');
+
+        /**
+         * GROUPING
+         */
+        if ($type === 'grouping') {
+
+            if (!$printed_custom_heading) {
+
+                echo '<div style="
+                    margin-top:14px;
+                    margin-bottom:6px;
+                    font-weight:bold;
+                ">';
+
+                echo esc_html__(
+                    'Custom Roles',
+                    'highland-software-custom-role-manager'
+                );
+
+                echo '</div>';
+
+                $printed_custom_heading = true;
+            }
+
+            $group_name = sanitize_text_field(
+                $item['groupName'] ?? ''
+            );
+
+            if ($group_name) {
+
+                echo '<div style="
+                    margin-top:10px;
+                    margin-bottom:6px;
+                    font-weight:bold;
+                ">';
+
+                echo esc_html($group_name);
+
+                echo '</div>';
+            }
+
+            continue;
         }
-    }
 
-    if ($has_custom_roles) {
+        /**
+         * SEPARATOR
+         */
+        if ($type === 'separator') {
 
-        echo '<div style="font-weight:bold; margin-top:12px; margin-bottom:6px;">' . esc_html__('Custom Roles','highland-software-custom-role-manager') . '</div>';
+            if (!$printed_custom_heading) {
 
-        foreach ($saved as $item) {
+                echo '<div style="
+                    margin-top:14px;
+                    margin-bottom:6px;
+                    font-weight:bold;
+                ">';
 
-            if (($item['type'] ?? '') === 'grouping' && !empty($item['groupName'])) {
-                echo '<div style="margin-top:10px; font-weight:bold;">'
-                    . esc_html($item['groupName']) .
-                '</div>';
+                echo esc_html__(
+                    'Custom Roles',
+                    'highland-software-custom-role-manager'
+                );
+
+                echo '</div>';
+
+                $printed_custom_heading = true;
+            }
+
+            echo '<div style="margin:10px 0;">';
+            echo '<hr>';
+            echo '</div>';
+
+            continue;
+        }
+
+        /**
+         * ROLE
+         */
+        if ($type === 'role') {
+
+            $slug = sanitize_key(
+                $item['roleSlug'] ?? ''
+            );
+
+            if (!$slug) {
                 continue;
             }
 
-            if (($item['type'] ?? '') === 'separator') {
-                echo '<div style="margin-top:10px;"><hr></div>';
+            /**
+             * Skip core roles
+             */
+            if (in_array($slug, $core_roles, true)) {
                 continue;
             }
 
-            if (($item['type'] ?? '') === 'role') {
-                $slug  = sanitize_key($item['roleSlug'] ?? '');
-                $label = sanitize_text_field($item['roleName'] ?? '');
-
-                if (!$slug) {
-                    continue;
-                }
-
-                $is_checked = in_array($slug, $user_roles, true);
-
-                echo '<label style="display:block; margin-bottom:6px;">';
-
-                echo '<input type="checkbox"
-                    name="hscrm_roles[]"
-                    value="' . esc_attr($slug) . '" ';
-
-                checked($is_checked, true);
-                disabled(!$can_promote);
-
-                echo '>';
-
-                echo ' ' . esc_html($label);
-
-                echo '</label>';
+            /**
+             * Skip invalid roles
+             */
+            if (!isset($wp_roles[$slug])) {
+                continue;
             }
+
+            if (!$printed_custom_heading) {
+
+                echo '<div style="
+                    margin-top:14px;
+                    margin-bottom:6px;
+                    font-weight:bold;
+                ">';
+
+                echo esc_html__(
+                    'Custom Roles',
+                    'highland-software-custom-role-manager'
+                );
+
+                echo '</div>';
+
+                $printed_custom_heading = true;
+            }
+
+            $rendered_roles[] = $slug;
+
+            $label = sanitize_text_field(
+                $item['roleName']
+                ?? $wp_roles[$slug]['name']
+            );
+
+            $is_checked = in_array(
+                $slug,
+                $user_roles,
+                true
+            );
+
+            echo '<label style="
+                display:block;
+                margin-bottom:6px;
+            ">';
+
+            echo '<input type="checkbox"
+                name="hscrm_roles[]"
+                value="' . esc_attr($slug) . '" ';
+
+            checked($is_checked, true);
+
+            disabled(!$can_promote);
+
+            echo '>';
+
+            echo ' ' . esc_html(
+                translate_user_role($label)
+            );
+
+            echo '</label>';
         }
     }
 
     /**
-     * Nonce for secure form submission
+     * =====================================================
+     * AUTO-RENDER MISSING ROLES
+     * =====================================================
      */
-    wp_nonce_field('hscrm_save_user_roles', 'hscrm_roles_nonce');
+
+    $missing_roles = array_diff(
+        array_keys($wp_roles),
+        $rendered_roles
+    );
+
+    if (!empty($missing_roles)) {
+
+        if (!$printed_custom_heading) {
+
+            echo '<div style="
+                margin-top:14px;
+                margin-bottom:6px;
+                font-weight:bold;
+            ">';
+
+            echo esc_html__(
+                'Custom Roles',
+                'highland-software-custom-role-manager'
+            );
+
+            echo '</div>';
+
+            $printed_custom_heading = true;
+        }
+
+        foreach ($missing_roles as $role_slug) {
+
+            /**
+             * Skip core duplicates
+             */
+            if (in_array($role_slug, $core_roles, true)) {
+                continue;
+            }
+
+            $role_data = $wp_roles[$role_slug];
+
+            $label = $role_data['name'];
+
+            $is_checked = in_array(
+                $role_slug,
+                $user_roles,
+                true
+            );
+
+            echo '<label style="
+                display:block;
+                margin-bottom:6px;
+            ">';
+
+            echo '<input type="checkbox"
+                name="hscrm_roles[]"
+                value="' . esc_attr($role_slug) . '" ';
+
+            checked($is_checked, true);
+
+            disabled(!$can_promote);
+
+            echo '>';
+
+            echo ' ' . esc_html(
+                translate_user_role($label)
+            );
+
+            echo '</label>';
+        }
+    }
+
+    /**
+     * Security nonce
+     */
+    wp_nonce_field(
+        'hscrm_save_user_roles',
+        'hscrm_roles_nonce'
+    );
 
     echo '</td>';
+
     echo '</tr>';
+
     echo '</table>';
 }
 

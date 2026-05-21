@@ -2,8 +2,8 @@
 Contributors: jgrodgers
 Tags: user roles, role manager, capabilities, permissions, user management
 Requires at least: 5.4
-Tested up to: 6.9
-Stable tag: 1.0.2
+Tested up to: 7.0
+Stable tag: 1.0.3
 Requires PHP: 7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -16,18 +16,24 @@ Highland Software Custom Roles Manager extends WordPress role management by allo
 
 This plugin follows WordPress best practices for role and capability management, including strict server-side validation and protection against unsafe capability assignment.
 
-Version 1.0.2 introduces a logging system for tracking role and capability changes, along with improvements to role loading and synchronization.
+Version 1.0.3 improves role loading, synchronization, and compatibility with third-party plugins by automatically detecting and rendering dynamically registered WordPress roles.
+
+The plugin now correctly displays existing user roles and automatically detects roles created by third-party plugins such as WooCommerce, LMS platforms, membership systems, CRM integrations, and other custom role providers — without requiring administrators to resave settings.
 
 == Features ==
 
 * Create and manage unlimited custom roles
 * Assign multiple roles to a single user
+* Automatic detection of third-party and plugin-created roles
+* Existing user roles automatically displayed and synchronized
 * Group roles for better organization
 * Drag-and-drop role ordering
 * Capability management with toggle interface
 * Role and capability change logging (audit trail)
 * Protection against unsafe capability assignment
 * Replace the default role dropdown with a checkbox-based interface
+* Support for WordPress core roles and custom plugin roles
+* Automatic synchronization with newly registered WordPress roles
 
 == Installation ==
 
@@ -50,6 +56,12 @@ Yes, sensitive capabilities such as `manage_options` are restricted.
 = Will this plugin affect existing users? =
 No. Existing users retain their roles unless explicitly changed.
 
+= Does the plugin support WooCommerce or other plugin roles? =
+Yes. The plugin automatically detects and renders roles registered by third-party plugins, including WooCommerce, LMS systems, membership plugins, CRM integrations, and other custom role providers.
+
+= Do administrators need to resave settings when new roles are added? =
+No. Newly registered WordPress roles are automatically detected and displayed in the user role interface.
+
 = What does the logging system track? =
 The plugin logs role and capability changes, including who made the change and when it occurred.
 
@@ -61,6 +73,15 @@ The plugin logs role and capability changes, including who made the change and w
 4. Grouped roles display
 
 == Changelog ==
+
+= 1.0.3 =
+* Fix: Existing user roles now correctly render on profile and edit screens.
+* Fix: Third-party plugin roles now automatically appear without requiring admin resave.
+* Improvement: Enhanced role synchronization to dynamically merge stored configuration with live WordPress roles.
+* Improvement: Improved compatibility with WooCommerce, LMS, membership, and other custom role providers.
+* Improvement: WordPress core roles are now prioritized at the top of the role assignment interface.
+* Improvement: Preserved grouping, separators, and custom ordering while supporting dynamic role discovery.
+* Improvement: Improved role rendering reliability for both existing and newly registered roles.
 
 = 1.0.2 =
 * Feature: Added logging system for role and capability changes (audit trail).
@@ -84,6 +105,9 @@ The plugin logs role and capability changes, including who made the change and w
 * Capability management system
 
 == Upgrade Notice ==
+
+= 1.0.3 =
+Improves compatibility with third-party WordPress roles and fixes issues where existing or dynamically registered roles were not properly displayed in user profile screens. Recommended update.
 
 = 1.0.2 =
 Adds logging for role and capability changes and fixes an issue where existing custom roles were not displayed. Recommended update.
