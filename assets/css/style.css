@@ -188,8 +188,8 @@ body.wp-admin #wpbody-content > .wrap {
 
 .hscrm-cap-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(220px, 1fr));
-  gap: 6px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px 16px;
 }
 
 @media (max-width: 1024px) {
@@ -230,8 +230,11 @@ body.wp-admin #wpbody-content > .wrap {
 /* ensure label aligns perfectly */
 .hscrm-cap-item label {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
+  flex-wrap: wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .hscrm-cap-label {
@@ -454,9 +457,19 @@ body.wp-admin #wpbody-content > .wrap {
 
 .hscrm-cap-presets {
   display: flex;
-  align-items: center;
   justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.hscrm-cap-controls {
+  display: flex;
+  align-items: center;
   gap: 12px;
+}
+
+.hscrm-cap-search {
+  width: 260px;
 }
 
 .hscrm-cap-presets-left {
@@ -499,6 +512,16 @@ body.wp-admin #wpbody-content > .wrap {
 .hscrm-role-item {
   display: block;
   margin: 4px 0 4px 10px;
+}
+
+.hscrm-role-user-count {
+  align-self: center;
+  margin-left: 16px;
+  white-space: nowrap;
+}
+
+input.hscrm-input {
+  min-height: 40px;
 }
 
 #hscrm-toast {

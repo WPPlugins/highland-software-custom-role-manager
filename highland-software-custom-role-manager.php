@@ -3,7 +3,7 @@
  * Plugin Name: Highland Software Custom Role Manager
  * Plugin URI:  https://highland-software.com/highland-software-custom-roles-manager
  * Description: Extend WordPress role management by allowing administrators to create custom roles and assign multiple roles to users. Includes a visual builder interface with drag-and-drop ordering and capability controls.
- * Version:     1.0.3
+ * Version:     1.0.4
  * Author:      James Rodgers
  * Author URI:  https://highland-software.com
  * Text Domain: highland-software-custom-role-manager

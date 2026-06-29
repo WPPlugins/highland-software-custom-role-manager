@@ -3,7 +3,7 @@ Contributors: jgrodgers
 Tags: user roles, role manager, capabilities, permissions, user management
 Requires at least: 5.4
 Tested up to: 7.0
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 Requires PHP: 7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -73,6 +73,19 @@ The plugin logs role and capability changes, including who made the change and w
 4. Grouped roles display
 
 == Changelog ==
+
+= 1.0.4 =
+* Added automatic detection and rendering of third-party plugin roles
+* Fixed issue where existing custom roles were not displayed until settings were saved
+* Fixed issue where existing user roles did not display correctly on profile pages
+* Added capability search for faster capability management
+* Added automatic capability panel expansion when search receives focus
+* Improved capability grid layout and wrapping for long capability names
+* Added role usage counters showing number of assigned users
+* Prevented deletion of roles currently assigned to existing users
+* Added protection for restricted manage_options capability
+* Improved overall role synchronization and admin UI performance
+* General security, validation, and code quality improvements
 
 = 1.0.3 =
 * Fix: Existing user roles now correctly render on profile and edit screens.

@@ -1,5 +1,7 @@
 <?php
-if (!defined('ABSPATH')) exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 function hscrm_log_event($action, $data = []) {
     global $wpdb;
@@ -10,20 +12,32 @@ function hscrm_log_event($action, $data = []) {
     $user = $user_id ? get_userdata($user_id) : null;
 
     // Context
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+    $ip = isset( $_SERVER['REMOTE_ADDR'] )
+        ? sanitize_text_field(
+            wp_unslash( $_SERVER['REMOTE_ADDR'] )
+        )
+        : '';
     $screen = function_exists('get_current_screen') && get_current_screen()
         ? get_current_screen()->id
         : '';
-    $source = $_REQUEST['action'] ?? '';
+    
+    //phpcs:ignore WordPress.Security.NonceVerification.Recommended
+    $source = isset( $_REQUEST['action'] )
+        ? sanitize_key(
+            wp_unslash( $_REQUEST['action'] )
+        )
+        : '';
 
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
     $wpdb->insert($table, [
         'time'           => current_time('mysql'),
         'user_id'        => $user_id,
         'user_name'      => $user ? $user->user_login : 'system',
         'action'         => sanitize_text_field($action),
-        'target_user_id' => $data['target_user_id'] ?? null,
-        'role'           => $data['role'] ?? '',
-        'capability'     => $data['capability'] ?? '',
+        'target_user_id' => isset( $data['target_user_id'] ) ? absint( $data['target_user_id'] ) : null,
+        'role'           => isset( $data['role'] ) ? sanitize_key( $data['role'] ) : '',
+        'capability'     => isset( $data['capability'] ) ? sanitize_key( $data['capability'] ) : '',
         'ip_address'     => sanitize_text_field($ip),
         'screen'         => sanitize_text_field($screen),
         'source'         => sanitize_text_field($source),
@@ -56,10 +70,21 @@ function hscrm_render_logs_page() {
     global $wpdb;
     $table = $wpdb->prefix . 'hscrm_logs';
 
+    /*
+    * phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,
+    * WordPress.DB.DirectDatabaseQuery.DirectQuery,
+    * WordPress.DB.DirectDatabaseQuery.NoCaching,
+    * PluginCheck.Security.DirectDB.UnescapedDBParameter
+    */
     $logs = $wpdb->get_results("SELECT * FROM $table ORDER BY time DESC LIMIT 200");
 
     echo '<div class="wrap">';
-    echo '<h1>Role Manager Logs</h1>';
+    echo '<h1>' .
+        esc_html__(
+            'Role Manager Logs',
+            'highland-software-custom-role-manager'
+        ) .
+    '</h1>';
 
     // Clear button
     echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
@@ -69,24 +94,70 @@ function hscrm_render_logs_page() {
     echo '</form><br>';
 
     if (empty($logs)) {
-        echo '<p>No logs found.</p></div>';
+        echo '<p>' .
+            esc_html__(
+                'No logs found.',
+                'highland-software-custom-role-manager'
+            ) .
+            '</p></div>';
+
         return;
     }
 
+    
+
     echo '<table class="widefat striped">';
-    echo '<thead>
-        <tr>
-            <th>Time</th>
-            <th>User</th>
-            <th>Action</th>
-            <th>Role</th>
-            <th>Capability</th>
-            <th>Target</th>
-            <th>IP</th>
-            <th>Screen</th>
-            <th>Source</th>
-        </tr>
-    </thead><tbody>';
+    echo '<thead>';
+	echo '<tr>';
+    echo '<th>' . esc_html__(
+        'Time',
+        'highland-software-custom-role-manager'
+    ) . '</th>';
+
+    echo '<th>' . esc_html__(
+        'User',
+        'highland-software-custom-role-manager'
+    ) . '</th>';
+
+    echo '<th>' . esc_html__(
+        'Action',
+        'highland-software-custom-role-manager'
+    ) . '</th>';
+
+    echo '<th>' . esc_html__(
+        'Role',
+        'highland-software-custom-role-manager'
+    ) . '</th>';
+
+    echo '<th>' . esc_html__(
+        'Capability',
+        'highland-software-custom-role-manager'
+    ) . '</th>';
+
+    echo '<th>' . esc_html__(
+        'Target',
+        'highland-software-custom-role-manager'
+    ) . '</th>';
+
+    echo '<th>' . esc_html__(
+        'IP',
+        'highland-software-custom-role-manager'
+    ) . '</th>';
+
+    echo '<th>' . esc_html__(
+        'Screen',
+        'highland-software-custom-role-manager'
+    ) . '</th>';
+
+    echo '<th>' . esc_html__(
+        'Source',
+        'highland-software-custom-role-manager'
+    ) . '</th>';
+
+	echo '</tr>';
+    echo '</thead>';
+
+    echo '<tbody>';
 
     foreach ($logs as $log) {
         echo '<tr>';
@@ -116,8 +187,18 @@ add_action('admin_post_hscrm_clear_logs', function () {
     global $wpdb;
     $table = $wpdb->prefix . 'hscrm_logs';
 
+    /*
+    * phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,
+    * PluginCheck.Security.DirectDB.UnescapedDBParameter,
+    * WordPress.DB.DirectDatabaseQuery.DirectQuery
+    */
     $wpdb->query("TRUNCATE TABLE $table");
 
-    wp_redirect(admin_url('admin.php?page=hscrm-logs&cleared=1'));
-    exit;
+    wp_safe_redirect(
+        admin_url(
+            'admin.php?page=hscrm-logs&cleared=1'
+        )
+    );
+
+exit;
 });

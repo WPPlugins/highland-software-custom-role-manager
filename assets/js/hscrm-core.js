@@ -119,6 +119,59 @@ const hscrm = {
             row.find(".role-name").val(item.name || "");
             row.find(".role-slug").val(item.key || "");
 
+            /*
+             * Load user count for existing role
+             */
+            if (item.key) {
+              hscrmAjax.request(
+                {
+                  action: "hscrm_get_role_count",
+                  role: item.key,
+                },
+                (res) => {
+                  if (!res) {
+                    return;
+                  }
+
+                  const countWrap = row.find(".hscrm-role-user-count");
+
+                  countWrap
+                    .removeClass("d-none")
+                    .html(
+                      res.count > 0
+                        ? "<strong>Users in role: " + res.count + "</strong>"
+                        : "Unused Role"
+                    );
+                  if (res.count > 0) {
+                    /*
+                     * Mark row as protected
+                     */
+                    row.attr("data-role-in-use", "1");
+
+                    row
+                      .find(".remove-row")
+                      .prop("disabled", true)
+                      .text("In Use")
+                      .attr(
+                        "title",
+                        "This role is assigned to existing users and cannot be removed"
+                      );
+                  } else {
+                    /*
+                     * Role is safe to remove
+                     */
+                    row.removeAttr("data-role-in-use");
+
+                    row
+                      .find(".remove-row")
+                      .prop("disabled", false)
+                      .text("Remove")
+                      .removeAttr("title");
+                  }
+                }
+              );
+            }
+
             if (Array.isArray(item.capabilities)) {
               item.capabilities.forEach((cap) => {
                 row.find(`input[value="${cap}"]`).prop("checked", true);

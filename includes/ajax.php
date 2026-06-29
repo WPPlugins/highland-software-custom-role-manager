@@ -127,6 +127,14 @@ add_action('wp_ajax_hscrm_add_row', function(){
                 title="<?php esc_attr_e('Lowercase letters, numbers, underscores only','highland-software-custom-role-manager'); ?>">
         </div>
 
+        <!-- NEW -->
+        <div class="hscrm-role-user-count d-none">
+            <?php esc_html_e(
+                'Users in role: 0',
+                'highland-software-custom-role-manager'
+            ); ?>
+        </div>
+
 	</div>
     
 
@@ -138,14 +146,38 @@ add_action('wp_ajax_hscrm_add_row', function(){
                 <button class="button button-secondary hscrm-cap-btn"
                         data-role="<?php echo esc_attr($r); ?>"
                         data-idx="<?php echo esc_attr($idx); ?>">
-                    <?php echo esc_html(ucfirst($r)); ?>
+                    
+                    <?php
+                        $count = hscrm_get_role_user_count($r);
+
+                        echo esc_html(
+                        ucfirst($r)
+                        . ' ('
+                        . $count
+                        . ')'
+                        );
+                    ?>
                 </button>
             <?php endforeach; ?>
         </div>
 
-        <button class="button hscrm-toggle-caps" data-idx="<?php echo esc_attr($idx); ?>">
-            <?php esc_html_e('Show Capabilities','highland-software-custom-role-manager'); ?>
-        </button>
+        <div class="hscrm-cap-controls">
+
+            <div class="hscrm-cap-search-wrap">
+                <input 
+                    type="text"
+                    id="hscrm-cap-search-<?php echo esc_attr($idx); ?>"
+                    class="hscrm-cap-search"
+                    placeholder="<?php esc_html_e('Search capabilities...','highland-software-custom-role-manager'); ?>"
+                    aria-label="Search capabilities">
+            </div>
+
+            <button class="button hscrm-toggle-caps"
+                    data-idx="<?php echo esc_attr($idx); ?>">
+                <?php esc_html_e('Show Capabilities','highland-software-custom-role-manager'); ?>
+            </button>
+
+        </div>
 
     </div>
 
@@ -274,7 +306,7 @@ add_action('wp_ajax_hscrm_save_roles', function(){
     }
 
     // hscrm_rate_limit('save_roles');
-
+    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized            
     $raw_rows = isset($_POST['rows']) ? wp_unslash($_POST['rows']) : [];
 
     if (is_string($raw_rows)) {
@@ -397,6 +429,44 @@ add_action('wp_ajax_hscrm_get_capabilities', function(){
 
     wp_send_json_success([
         'html' => hscrm_get_capabilities_html()
+    ]);
+
+    wp_die();
+});
+
+add_action('wp_ajax_hscrm_get_role_count', function () {
+
+    check_ajax_referer(
+        'hscrm_ajax_nonce',
+        'nonce'
+    );
+
+    if ( ! hscrm_user_can_manage_roles() ) {
+
+        wp_send_json_error(
+            [ 'message' => 'Unauthorized' ],
+            403
+        );
+
+        wp_die();
+    }
+
+    $role = isset($_POST['role'])
+        ? sanitize_key(
+            wp_unslash($_POST['role'])
+        )
+        : '';
+
+    $count = 0;
+
+    if ( $role ) {
+        $count = hscrm_get_role_user_count(
+            $role
+        );
+    }
+
+    wp_send_json_success([
+        'count' => $count
     ]);
 
     wp_die();

@@ -55,6 +55,31 @@ const hscrmUI = {
     }
   },
 
+  updateRoleCount(row, slug) {
+    const countWrap = row.find(".hscrm-role-user-count");
+
+    if (!slug) {
+      countWrap.addClass("d-none").text("");
+
+      return;
+    }
+
+    hscrmAjax.request(
+      {
+        action: "hscrm_get_role_count",
+        role: slug,
+      },
+      (res) => {
+        if (!res) {
+          return;
+        }
+
+        countWrap
+          .removeClass("d-none")
+          .text(res.count > 0 ? "Users in role: " + res.count : "Unused Role");
+      }
+    );
+  },
   /**
    * Add a new builder row via AJAX
    */

@@ -22,7 +22,27 @@ const hscrmEvents = {
      * REMOVE ROW
      * =========================
      */
-    jQuery(document).on("click", ".remove-row", function () {
+    jQuery(document).on("click", ".remove-row", function (e) {
+      const row = jQuery(this).closest(".draggable-item");
+
+      /*
+       * Prevent deleting roles assigned to users
+       */
+      if (
+        row.data("role-in-use") === 1 ||
+        row.attr("data-role-in-use") === "1"
+      ) {
+        hscrmNotify.error(
+          __(
+            "This role is currently assigned to users and cannot be removed.",
+            "highland-software-custom-role-manager"
+          )
+        );
+
+        e.preventDefault();
+        return false;
+      }
+
       hscrmUI.removeRow(this, hscrm.announce);
     });
 
@@ -49,7 +69,6 @@ const hscrmEvents = {
       if (type === "grouping") {
         row.find(".group-name").removeClass("d-none");
       }
-
       // separator has no inputs
     });
 
@@ -72,6 +91,43 @@ const hscrmEvents = {
       const open = jQuery(this).data("open") === true;
 
       hscrmUI.setCapsVisibility(row, !open);
+    });
+
+    /**
+     * =========================
+     * SEARCH FOCUS AUTO OPEN
+     * =========================
+     */
+    jQuery(document).on("focus", ".hscrm-cap-search", function () {
+      const row = jQuery(this).closest(".draggable-item");
+
+      const btn = row.find(".hscrm-toggle-caps");
+
+      const open = btn.data("open") === true;
+
+      /*
+       * Open capabilities if closed
+       */
+      if (!open) {
+        hscrmUI.setCapsVisibility(row, true);
+      }
+    });
+
+    /**
+     * =========================
+     * CAPABILITY SEARCH
+     * =========================
+     */
+    jQuery(document).on("input", ".hscrm-cap-search", function () {
+      const term = jQuery(this).val().toLowerCase();
+
+      const row = jQuery(this).closest(".draggable-item");
+
+      row.find(".hscrm-cap-item").each(function () {
+        const text = jQuery(this).text().toLowerCase();
+
+        jQuery(this).toggle(text.indexOf(term) > -1);
+      });
     });
 
     /**
@@ -136,6 +192,7 @@ const hscrmEvents = {
 
     jQuery(document).on("input", ".role-slug", function () {
       const input = jQuery(this);
+      const row = input.closest(".draggable-item");
       const value = input.val().trim().toLowerCase();
 
       if (HSCRM_CORE_ROLES.includes(value)) {
@@ -143,6 +200,35 @@ const hscrmEvents = {
       } else {
         input.removeClass("hscrm-invalid");
       }
+
+      /*
+       * Hide count while editing
+       */
+      row.find(".hscrm-role-user-count").addClass("d-none");
+
+      /*
+       * Debounced role count update
+       */
+      clearTimeout(input.data("roleCountTimer"));
+
+      input.data(
+        "roleCountTimer",
+
+        setTimeout(() => {
+          if (!value) {
+            return;
+          }
+
+          /*
+           * Skip core roles
+           */
+          if (HSCRM_CORE_ROLES.includes(value)) {
+            return;
+          }
+
+          hscrmUI.updateRoleCount(row, value);
+        }, 400)
+      );
     });
 
     jQuery(document).on("blur", ".role-slug", function () {

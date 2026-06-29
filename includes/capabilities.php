@@ -111,9 +111,10 @@ function hscrm_get_capabilities_html(){
 				echo '<span class="hscrm-toggle">';
 
 					echo '<input type="checkbox"
-                            value="' . esc_attr($cap) . '"
-                            name="caps[' . esc_attr($cap) . ']"
-                        >';
+						value="' . esc_attr($cap) . '"
+						name="caps[' . esc_attr($cap) . ']" '
+						. disabled($is_locked, true, false) .
+					'>';
 
 					echo '<span class="hscrm-toggle-slider"></span>';
 
