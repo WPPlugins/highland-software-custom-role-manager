@@ -22,7 +22,7 @@ function hscrm_log_event($action, $data = []) {
         ? get_current_screen()->id
         : '';
     
-    //phpcs:ignore WordPress.Security.NonceVerification.Recommended
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading admin page parameter only.
     $source = isset( $_REQUEST['action'] )
         ? sanitize_key(
             wp_unslash( $_REQUEST['action'] )
@@ -65,13 +65,15 @@ add_action('hscrm_role_removed_from_user', function($user_id, $role) {
 
 
 function hscrm_render_logs_page() {
-    if (!current_user_can('manage_options')) return;
+    if ( ! current_user_can( HSCRM_MANAGE_CAP ) ) {
+        return;
+    }
 
     global $wpdb;
     $table = $wpdb->prefix . 'hscrm_logs';
 
     /*
-    * phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,
+    * phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is generated internally.,
     * WordPress.DB.DirectDatabaseQuery.DirectQuery,
     * WordPress.DB.DirectDatabaseQuery.NoCaching,
     * PluginCheck.Security.DirectDB.UnescapedDBParameter
@@ -178,8 +180,8 @@ function hscrm_render_logs_page() {
 
 add_action('admin_post_hscrm_clear_logs', function () {
 
-    if (!current_user_can('manage_options')) {
-        wp_die('Unauthorized');
+    if ( ! current_user_can( HSCRM_MANAGE_CAP ) ) {
+        wp_die( esc_html__( 'Unauthorized', 'highland-software-custom-role-manager' ) );
     }
 
     check_admin_referer('hscrm_clear_logs');
@@ -188,7 +190,7 @@ add_action('admin_post_hscrm_clear_logs', function () {
     $table = $wpdb->prefix . 'hscrm_logs';
 
     /*
-    * phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,
+    * phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is generated internally,
     * PluginCheck.Security.DirectDB.UnescapedDBParameter,
     * WordPress.DB.DirectDatabaseQuery.DirectQuery
     */

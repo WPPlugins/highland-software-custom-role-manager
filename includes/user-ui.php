@@ -469,11 +469,11 @@ function hscrm_save_user_roles($user_id) {
         return;
     }
 
-    if (!current_user_can('promote_users')) {
+    if ( ! current_user_can( 'edit_user', $user_id ) ) {
         return;
     }
 
-    if (!current_user_can('edit_user', $user_id)) {
+    if ( ! current_user_can( 'promote_user', $user_id ) ) {
         return;
     }
 
@@ -507,6 +507,33 @@ function hscrm_save_user_roles($user_id) {
     $roles = array_values(array_filter($roles, function ($role) use ($editable_roles) {
         return isset($editable_roles[$role]);
     }));
+
+    $roles = array_values(
+        array_filter(
+            $roles,
+            function ( $role ) use ( $editable_roles ) {
+                if ( ! isset( $editable_roles[ $role ] ) ) {
+                    return false;
+                }
+
+                if ( 'administrator' === $role && ! current_user_can( 'manage_options' ) ) {
+                    return false;
+                }
+
+                $role_obj = get_role( $role );
+
+                if (
+                    $role_obj
+                    && $role_obj->has_cap( HSCRM_MANAGE_CAP )
+                    && ! current_user_can( HSCRM_MANAGE_CAP )
+                ) {
+                    return false;
+                }
+
+                return true;
+            }
+        )
+    );
 
     $default_role = get_option('default_role', 'subscriber');
 

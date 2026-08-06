@@ -27,11 +27,13 @@ const hscrmData = {
         if (type === "role") {
           const name = row.find(".role-name").val()?.trim();
           const slug = row.find(".role-slug").val()?.trim();
+          const id = row.find(".role-id").val()?.trim();
 
           if (!name && !slug) return;
 
           item.roleName = name;
           item.roleSlug = slug;
+          item.id = id;
 
           const caps = [];
 
@@ -175,27 +177,38 @@ const hscrmData = {
 
         // Duplicate slug in current UI
         if (!slugs[slug]) {
-          slugs[slug] = true;
+          slugs[slug] = [row];
         } else {
+          slugs[slug].push(row);
+
+          // Mark ALL duplicate rows
+          slugs[slug].forEach((dupRow) => {
+            const dupInput = dupRow.find("input.role-slug");
+
+            const dupCol = dupInput.closest(".hscrm__col").length
+              ? dupInput.closest(".hscrm__col")
+              : dupInput.parent();
+
+            dupInput.addClass("hscrm-invalid");
+
+            dupCol.find(".hscrm-inline-error").remove();
+
+            dupCol.append(
+              '<div class="hscrm-error hscrm-inline-error" style="margin-top:4px;">' +
+                __(
+                  "Duplicate Role Slug",
+                  "highland-software-custom-role-manager"
+                ) +
+                "</div>"
+            );
+
+            dupRow.data("slugInvalid", true);
+          });
+
           hasError = true;
-
-          inputSlug.addClass("hscrm-invalid");
-
-          colSlug.append(
-            '<div class="hscrm-error hscrm-inline-error" style="margin-top:4px;">' +
-              __(
-                "Duplicate Role Slug",
-                "highland-software-custom-role-manager"
-              ) +
-              "</div>"
-          );
-
-          row.data("slugInvalid", true);
         }
       }
     });
-
-    return !hasError;
   },
 
   /**

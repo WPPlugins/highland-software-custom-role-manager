@@ -3,7 +3,7 @@ Contributors: jgrodgers
 Tags: user roles, role manager, capabilities, permissions, user management
 Requires at least: 5.4
 Tested up to: 7.0
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 Requires PHP: 7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -73,6 +73,24 @@ The plugin logs role and capability changes, including who made the change and w
 4. Grouped roles display
 
 == Changelog ==
+
+= 1.0.5 =
+* New: Added immutable internal Role IDs to improve role tracking and prevent accidental role replacement.
+* New: Automatic migration for existing installations to assign Role IDs to previously created custom roles.
+* New: Added server-side protection to prevent changing the slug of roles that have assigned users.
+* New: Added server-side validation to prevent duplicate custom role slugs from being saved.
+* New: Introduced a dedicated plugin management capability (hscrm_manage_roles) for improved security and future extensibility.
+* New: Added automatic capability migration for existing administrators during plugin upgrades.
+* Improved: Centralized permission checks across the plugin using a single management capability.
+* Improved: Enhanced validation of role identifiers to prevent spoofed or invalid role IDs during save operations.
+* Improved: Strengthened capability synchronization to prevent restricted capabilities from being assigned programmatically.
+* Improved: Improved duplicate role name and slug validation within the role builder.
+* Improved: Added additional protection against accidental overwriting of existing custom roles.
+* Improved: Improved backwards compatibility when loading roles created with previous plugin versions.
+* Improved: Reduced unnecessary "Unsaved Changes" warnings after initial page load.
+* Fixed: Corrected duplicate validation messages when entering duplicate role slugs.
+* Fixed: Corrected several text domain inconsistencies for improved translation compatibility.
+* Fixed: Various code quality, security, and stability improvements.
 
 = 1.0.4 =
 * Added automatic detection and rendering of third-party plugin roles

@@ -116,12 +116,16 @@ add_action('admin_enqueue_scripts', function ($hook) {
      *
      * SECURITY:
      * - Only exposes enabled capabilities
-     * - Excludes 'manage_options' (high privilege capability)
+     * - Excludes restricted high-privilege capabilities
      *
      * EDGE CASE:
      * - Ensures roles exist before iterating
      */
     $roles_array = [];
+
+    $restricted_caps = function_exists( 'hscrm_get_restricted_capabilities' )
+        ? hscrm_get_restricted_capabilities()
+        : [ 'manage_options', 'hscrm_managed' ];
 
     $wp_roles = wp_roles();
 
@@ -135,7 +139,9 @@ add_action('admin_enqueue_scripts', function ($hook) {
 
                 foreach ($role['capabilities'] as $cap => $enabled) {
 
-                    if ($enabled && $cap !== 'manage_options') {
+                    $cap = sanitize_key( $cap );
+
+                    if ($enabled && ! in_array( $cap, $restricted_caps, true )) {
                         $caps[] = $cap;
                     }
                 }

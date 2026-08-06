@@ -23,6 +23,12 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+$current = get_option('hscrm_db_version', '1.0.0');
+
+if (version_compare($current, HSCRM_VERSION, '<')) {
+    hscrm_upgrade($current);
+}
+
 /**
  * Set default options on first admin load
  *
@@ -56,7 +62,7 @@ add_action('admin_menu', function () {
     add_menu_page(
         esc_html__('HS Roles', 'highland-software-custom-role-manager'),
         esc_html__('HS Roles', 'highland-software-custom-role-manager'),
-        'manage_options',
+        HSCRM_MANAGE_CAP,
         'hscrm_options',
         'hscrm_page'
     );
@@ -65,7 +71,7 @@ add_action('admin_menu', function () {
         'hscrm_options',
         esc_html__('Role Manager Logs', 'highland-software-custom-role-manager'),
         esc_html__('Role Logs', 'highland-software-custom-role-manager'),
-        'manage_options',
+        HSCRM_MANAGE_CAP,
         'hscrm-logs',
         'hscrm_render_logs_page'
     );

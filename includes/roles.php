@@ -107,7 +107,7 @@ function hscrm_sync_roles($saved_roles){
         }
 
         $name = $role_data['name'];
-        $caps = $role_data['caps'];
+        $caps = hscrm_sanitize_role_capabilities( $role_data['caps'] );
 
         $role_obj = get_role($slug);
 
@@ -130,9 +130,6 @@ function hscrm_sync_roles($saved_roles){
             foreach ($caps as $cap) {
                 $cap = sanitize_key($cap);
 
-                if ($cap === 'manage_options') {
-                    continue;
-                }
 
                 $cap_array[$cap] = true;
             }

@@ -3,7 +3,7 @@
  * Plugin Name: Highland Software Custom Role Manager
  * Plugin URI:  https://highland-software.com/highland-software-custom-roles-manager
  * Description: Extend WordPress role management by allowing administrators to create custom roles and assign multiple roles to users. Includes a visual builder interface with drag-and-drop ordering and capability controls.
- * Version:     1.0.4
+ * Version:     1.0.5
  * Author:      James Rodgers
  * Author URI:  https://highland-software.com
  * Text Domain: highland-software-custom-role-manager
@@ -31,9 +31,10 @@ if (!defined('ABSPATH')) {
  *
  * These are used throughout the plugin for includes and asset loading.
  */
-define('HSCRM_PATH', plugin_dir_path(__FILE__));
-define('HSCRM_URL', plugin_dir_url(__FILE__));
-define('HSCRM_VERSION', '1.0.0');
+define( 'HSCRM_PATH', plugin_dir_path(__FILE__) );
+define( 'HSCRM_URL', plugin_dir_url(__FILE__) );
+define( 'HSCRM_VERSION', '1.0.5' );
+define( 'HSCRM_MANAGE_CAP', 'hscrm_manage_roles' );
 /**
  * Plugin activation hook
  *
@@ -51,6 +52,12 @@ register_activation_hook(__FILE__, 'hscrm_activate');
 function hscrm_activate() {
     if (!get_option('hscrm_install_time')) {
         update_option('hscrm_install_time', time());
+    }
+
+    $admin_role = get_role( 'administrator' );
+
+    if ( $admin_role && ! $admin_role->has_cap( HSCRM_MANAGE_CAP ) ) {
+        $admin_role->add_cap( HSCRM_MANAGE_CAP );
     }
 
     global $wpdb;
@@ -82,6 +89,16 @@ function hscrm_activate() {
     dbDelta($sql);
 }
 
+function hscrm_ensure_manage_capability() {
+    $admin_role = get_role( 'administrator' );
+
+    if ( $admin_role && ! $admin_role->has_cap( HSCRM_MANAGE_CAP ) ) {
+        $admin_role->add_cap( HSCRM_MANAGE_CAP );
+    }
+}
+
+add_action( 'admin_init', 'hscrm_ensure_manage_capability' );
+
 /**
  * Load core plugin modules
  *
@@ -99,6 +116,7 @@ function hscrm_activate() {
  * Using require_once ensures files are only included once and prevents redeclaration errors.
  */
 
+require_once HSCRM_PATH . 'includes/upgrades.php';
 require_once HSCRM_PATH . 'includes/logger.php';
 require_once HSCRM_PATH . 'includes/helpers.php';
 require_once HSCRM_PATH . 'includes/init.php';

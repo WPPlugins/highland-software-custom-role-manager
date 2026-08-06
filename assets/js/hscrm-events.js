@@ -278,6 +278,14 @@ const hscrmEvents = {
 
       if (!slug) return;
 
+      /*
+       * Duplicate slug already found in the builder.
+       * Don't also perform server validation.
+       */
+      if (!hscrmData.checkDuplicates()) {
+        return;
+      }
+
       // Debounce AJAX validation
       clearTimeout(input.data("slugTimer"));
 
@@ -463,22 +471,49 @@ const hscrmEvents = {
     // Mark dirty on any change
     jQuery(document).on("input change", "input, select", function () {
       hscrmDirty = true;
+      attachBeforeUnload();
     });
 
     function clearDirty() {
       hscrmDirty = false;
+      detachBeforeUnload();
     }
 
     /**
      * Warn user before leaving page if unsaved changes exist
      */
-    window.addEventListener("beforeunload", function (e) {
-      if (hscrmAllowUnload) return;
-      if (!hscrmDirty) return;
+    let beforeUnloadAttached = false;
 
-      e.preventDefault();
-      e.returnValue = "";
-    });
+    function attachBeforeUnload() {
+      if (beforeUnloadAttached) {
+        return;
+      }
+
+      beforeUnloadAttached = true;
+
+      window.addEventListener("beforeunload", function (e) {
+        if (hscrmAllowUnload) {
+          return;
+        }
+
+        if (!hscrmDirty) {
+          return;
+        }
+
+        e.preventDefault();
+        e.returnValue = "";
+      });
+    }
+
+    function detachBeforeUnload() {
+      if (!beforeUnloadAttached) {
+        return;
+      }
+
+      window.removeEventListener("beforeunload", beforeUnloadHandler);
+
+      beforeUnloadAttached = false;
+    }
 
     // Allow unload on form submit
     jQuery(document).on("submit", "form", function () {

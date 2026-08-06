@@ -118,6 +118,7 @@ const hscrm = {
           if (item.type === "role") {
             row.find(".role-name").val(item.name || "");
             row.find(".role-slug").val(item.key || "");
+            row.find(".role-id").val(item.settings?.id || "");
 
             /*
              * Load user count for existing role
@@ -148,13 +149,28 @@ const hscrm = {
                      */
                     row.attr("data-role-in-use", "1");
 
+                    /*
+                     * Prevent role removal
+                     */
                     row
                       .find(".remove-row")
                       .prop("disabled", true)
                       .text("In Use")
                       .attr(
                         "title",
-                        "This role is assigned to existing users and cannot be removed"
+                        "This role is assigned to existing users and cannot be removed."
+                      );
+
+                    /*
+                     * Prevent changing the role slug
+                     */
+                    row
+                      .find(".role-slug")
+                      .prop("readonly", true)
+                      .addClass("hscrm-readonly")
+                      .attr(
+                        "title",
+                        "This role is assigned to existing users. The role slug cannot be changed."
                       );
                   } else {
                     /*
@@ -166,6 +182,15 @@ const hscrm = {
                       .find(".remove-row")
                       .prop("disabled", false)
                       .text("Remove")
+                      .removeAttr("title");
+
+                    /*
+                     * Allow editing the role slug
+                     */
+                    row
+                      .find(".role-slug")
+                      .prop("readonly", false)
+                      .removeClass("hscrm-readonly")
                       .removeAttr("title");
                   }
                 }
@@ -216,6 +241,7 @@ const hscrm = {
           }
         });
       });
+      clearDirty();
     });
   },
 };

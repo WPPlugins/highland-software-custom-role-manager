@@ -76,6 +76,16 @@ function hscrm_get_capabilities_html(){
 		'create_users','promote_users','edit_files','manage_options'
 	];
 
+	$restricted_caps = function_exists( 'hscrm_get_restricted_capabilities' )
+		? hscrm_get_restricted_capabilities()
+		: [ 'manage_options', 'hscrm_managed' ];
+
+	$high_risk = array_values(
+		array_unique(
+			array_merge( $high_risk, $restricted_caps )
+		)
+	);
+
 	ob_start();
 
 	echo '<div class="hscrm-cap-grid">';
@@ -83,7 +93,7 @@ function hscrm_get_capabilities_html(){
 	foreach ($all_caps as $cap => $v){
 
 		$is_risk   = in_array($cap, $high_risk, true);
-		$is_locked = ($cap === 'manage_options');
+		$is_locked = in_array( $cap, $restricted_caps, true );
 
 		/**
 		 * Build CSS classes

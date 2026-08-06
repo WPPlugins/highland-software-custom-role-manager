@@ -125,6 +125,7 @@ add_action('wp_ajax_hscrm_add_row', function(){
                 pattern="[a-z0-9_]+"
                 placeholder="<?php esc_attr_e('Role Slug','highland-software-custom-role-manager'); ?>"
                 title="<?php esc_attr_e('Lowercase letters, numbers, underscores only','highland-software-custom-role-manager'); ?>">
+                <input type="hidden" class="role-id" value="">
         </div>
 
         <!-- NEW -->
@@ -222,12 +223,41 @@ add_action('wp_ajax_hscrm_load_roles', function () {
 
     // 3. Get saved config (layout structure)
     $config = get_option('hscrm_roles', []);
+
     if (!is_array($config)) {
         $config = [];
     }
 
-    $output = [];
-    $used_roles = [];
+    /*
+    |--------------------------------------------------------------------------
+    | Backwards compatibility
+    |--------------------------------------------------------------------------
+    |
+    | Versions prior to x.x.x did not store a UUID with each custom role.
+    | Assign one now and immediately persist the updated configuration.
+    |
+    */
+
+    $config_updated = false;
+
+    foreach ($config as &$item) {
+
+        if (
+            isset($item['type']) &&
+            $item['type'] === 'role' &&
+            empty($item['id'])
+        ) {
+
+            $item['id'] = wp_generate_uuid4();
+            $config_updated = true;
+        }
+    }
+
+    unset($item);
+
+    if ($config_updated) {
+        update_option('hscrm_roles', $config);
+    }
 
     // 4. Loop config (preserve structure)
     foreach ($config as $item) {
@@ -279,8 +309,11 @@ add_action('wp_ajax_hscrm_load_roles', function () {
             'name' => $role['name'],
             'capabilities' => $caps,
             'settings' => [
-                'order'  => 999,
-                'hidden' => false
+                'id'      => wp_generate_uuid4(),
+                'order'   => 999,
+                'hidden'  => false,
+                'roleSlug'=> $role_key,
+                'roleName'=> $role['name']
             ]
         ];
     }
@@ -296,7 +329,7 @@ add_action('wp_ajax_hscrm_load_roles', function () {
 /* =========================
    SAVE ROLES
 ========================= */
-add_action('wp_ajax_hscrm_save_roles', function(){
+add_action('wp_ajax_hscrm_save_roles', function () {
 
     check_ajax_referer('hscrm_ajax_nonce', 'nonce');
 
@@ -306,84 +339,271 @@ add_action('wp_ajax_hscrm_save_roles', function(){
     }
 
     // hscrm_rate_limit('save_roles');
-    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized            
+
+    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
     $raw_rows = isset($_POST['rows']) ? wp_unslash($_POST['rows']) : [];
 
     if (is_string($raw_rows)) {
         $decoded = json_decode($raw_rows, true);
+
         if (json_last_error() === JSON_ERROR_NONE) {
             $raw_rows = $decoded;
         }
     }
 
-    // 🔒 Ensure array (allow empty)
+    // Ensure array (allow empty)
     if (!is_array($raw_rows)) {
         wp_send_json_error(['message' => 'Invalid data format'], 400);
         wp_die();
     }
 
-    // 🔒 Sanitize deeply
+    // Deep sanitize
     array_walk_recursive($raw_rows, function (&$value) {
+
         if (is_string($value)) {
             $value = sanitize_text_field($value);
         }
+
     });
 
-    $core_roles = ['administrator','editor','author','contributor','subscriber'];
+    $core_roles = [
+        'administrator',
+        'editor',
+        'author',
+        'contributor',
+        'subscriber'
+    ];
 
-    // 🔒 Normalize rows (empty-safe)
+    /*
+    |--------------------------------------------------------------------------
+    | Existing Roles
+    |--------------------------------------------------------------------------
+    |
+    | Build:
+    |  - a whitelist of valid IDs
+    |  - a lookup table for slug validation
+    |
+    */
+
+    $current_rows   = get_option('hscrm_roles', []);
+    $valid_role_ids = [];
+    $current_lookup = [];
+
+    foreach ($current_rows as $current_row) {
+
+        if (
+            isset($current_row['type']) &&
+            $current_row['type'] === 'role' &&
+            !empty($current_row['id'])
+        ) {
+
+            $valid_role_ids[$current_row['id']] = true;
+            $current_lookup[$current_row['id']] = $current_row;
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Normalize Rows
+    |--------------------------------------------------------------------------
+    */
+
     $rows = [];
 
     if (!empty($raw_rows)) {
-        $rows = array_values(array_filter(array_map(function ($row) use ($core_roles) {
 
-            if (!is_array($row)) return null;
+        $rows = array_values(array_filter(array_map(function ($row) use ($core_roles, $valid_role_ids) {
+
+            if (!is_array($row)) {
+                return null;
+            }
 
             $type = sanitize_text_field($row['type'] ?? '');
+
+            /*
+            |--------------------------------------------------------------------------
+            | ROLE
+            |--------------------------------------------------------------------------
+            */
 
             if ($type === 'role') {
 
                 $slug = sanitize_key($row['roleSlug'] ?? '');
 
-                if (!$slug || in_array($slug, $core_roles, true)) {
+                if (
+                    !$slug ||
+                    in_array($slug, $core_roles, true)
+                ) {
                     return null;
                 }
 
+                /*
+                |--------------------------------------------------------------------------
+                | Role ID
+                |--------------------------------------------------------------------------
+                |
+                | Existing roles keep their ID.
+                | New roles receive a new UUID.
+                | Unknown IDs are ignored.
+                |
+                */
+
+                $id = '';
+
+                if (!empty($row['id'])) {
+
+                    $submitted_id = sanitize_text_field($row['id']);
+
+                    if (isset($valid_role_ids[$submitted_id])) {
+                        $id = $submitted_id;
+                    }
+
+                }
+
+                if (empty($id)) {
+                    $id = wp_generate_uuid4();
+                }
+
                 return [
+
+                    'id' => $id,
+
                     'type' => 'role',
+
                     'roleName' => sanitize_text_field($row['roleName'] ?? ''),
+
                     'roleSlug' => $slug,
+
                     'capabilities' => isset($row['capabilities']) && is_array($row['capabilities'])
                         ? array_map('sanitize_key', $row['capabilities'])
                         : []
+
                 ];
             }
 
+            /*
+            |--------------------------------------------------------------------------
+            | GROUPING
+            |--------------------------------------------------------------------------
+            */
+
             if ($type === 'grouping') {
+
                 $group = sanitize_text_field($row['groupName'] ?? '');
-                return $group ? ['type'=>'grouping','groupName'=>$group] : null;
+
+                return $group
+                    ? [
+                        'type'      => 'grouping',
+                        'groupName' => $group
+                    ]
+                    : null;
             }
 
+            /*
+            |--------------------------------------------------------------------------
+            | SEPARATOR
+            |--------------------------------------------------------------------------
+            */
+
             if ($type === 'separator') {
-                return ['type'=>'separator'];
+                return [
+                    'type' => 'separator'
+                ];
             }
 
             return null;
 
         }, $raw_rows)));
+
     }
 
-    // 🔒 Ensure final structure is always array
     if (!is_array($rows)) {
         $rows = [];
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Prevent changing the slug of a role with assigned users
+    |--------------------------------------------------------------------------
+    */
+
+    foreach ($rows as $row) {
+
+        if ($row['type'] !== 'role') {
+            continue;
+        }
+
+        /*
+         * New role.
+         */
+
+        if (!isset($current_lookup[$row['id']])) {
+            continue;
+        }
+
+        $existing = $current_lookup[$row['id']];
+
+        if (
+            $existing['roleSlug'] !== $row['roleSlug'] &&
+            hscrm_role_has_assigned_users($existing['roleSlug'])
+        ) {
+
+            wp_send_json_error([
+                'message' => sprintf(
+                    /* translators: %s: Role name. */
+                    __('The role "%s" has assigned users. Its slug cannot be changed.', 'highland-software-custom-role-manager'),
+                    $existing['roleName']
+                )
+            ], 400);
+
+            wp_die();
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Prevent duplicate role slugs
+    |--------------------------------------------------------------------------
+    */
+
+    $seen = [];
+
+    foreach ($rows as $row) {
+
+        if ($row['type'] !== 'role') {
+            continue;
+        }
+
+        if (isset($seen[$row['roleSlug']])) {
+
+            wp_send_json_error([
+                'message' => __(
+                    'Duplicate role slug.',
+                    'highland-software-custom-role-manager'
+                )
+            ], 400);
+
+            wp_die();
+        }
+
+        $seen[$row['roleSlug']] = true;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Save
+    |--------------------------------------------------------------------------
+    */
+
     update_option('hscrm_roles', $rows);
 
-    // 🔒 Always sync (even empty → removes all custom roles)
+    // Always sync (even empty → removes all custom roles)
     hscrm_sync_roles($rows);
 
-    wp_send_json_success(['message' => 'Roles saved successfully']);
+    wp_send_json_success([
+        'message' => __('Roles saved successfully.', 'highland-software-custom-role-manager')
+    ]);
+
     wp_die();
 });
 
