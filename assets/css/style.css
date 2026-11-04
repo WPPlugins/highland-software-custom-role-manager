@@ -56,6 +56,24 @@ body.wp-admin #wpbody-content > .wrap {
   margin: 0 auto;
 }
 
+/* Keep long role lists inside the content area instead of pushing the admin
+ * actions below the WordPress side menu viewport. */
+#hscrm-options-container.hscrm-role-list {
+  max-height: calc(100vh - 300px);
+  min-height: 180px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 12px;
+  box-sizing: border-box;
+}
+
+@media (max-height: 700px) {
+  #hscrm-options-container.hscrm-role-list {
+    max-height: calc(100vh - 260px);
+  }
+}
+
 /* =========================
    ROLE CARD
 ========================= */

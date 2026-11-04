@@ -77,6 +77,9 @@ const hscrm = {
       tolerance: "pointer",
       cursor: "move",
       opacity: 0.8,
+      scroll: true,
+      scrollSensitivity: 40,
+      scrollSpeed: 10,
     });
   },
 
@@ -237,6 +240,9 @@ const hscrm = {
             container.sortable({
               items: "> .draggable-item",
               handle: ".hscrm-drag-handle",
+              scroll: true,
+              scrollSensitivity: 40,
+              scrollSpeed: 10,
             });
           }
         });

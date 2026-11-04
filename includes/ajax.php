@@ -228,6 +228,10 @@ add_action('wp_ajax_hscrm_load_roles', function () {
         $config = [];
     }
 
+    // Initialize response collections before processing an empty configuration.
+    $output = [];
+    $used_roles = [];
+
     /*
     |--------------------------------------------------------------------------
     | Backwards compatibility
@@ -386,6 +390,15 @@ add_action('wp_ajax_hscrm_save_roles', function () {
     */
 
     $current_rows   = get_option('hscrm_roles', []);
+
+    if (!is_array($current_rows)) {
+        $current_rows = [];
+    }
+
+    $confirm_destructive = !empty($_POST['confirm_destructive']);
+    $preserve_roles_on_uninstall = isset($_POST['preserve_roles_on_uninstall'])
+        ? !empty($_POST['preserve_roles_on_uninstall'])
+        : (bool) get_option('hscrm_preserve_roles_on_uninstall', true);
     $valid_role_ids = [];
     $current_lookup = [];
 
@@ -409,116 +422,131 @@ add_action('wp_ajax_hscrm_save_roles', function () {
     */
 
     $rows = [];
+    $validation_errors = [];
 
-    if (!empty($raw_rows)) {
+    foreach (array_values($raw_rows) as $index => $row) {
 
-        $rows = array_values(array_filter(array_map(function ($row) use ($core_roles, $valid_role_ids) {
+        if (!is_array($row)) {
+            $validation_errors[] = [
+                'index' => $index,
+                'message' => __('Invalid role row.', 'highland-software-custom-role-manager'),
+            ];
+            continue;
+        }
 
-            if (!is_array($row)) {
-                return null;
-            }
+        $type = sanitize_key($row['type'] ?? '');
 
-            $type = sanitize_text_field($row['type'] ?? '');
+        if ($type === 'role') {
+            $name = trim(sanitize_text_field($row['roleName'] ?? ''));
+            $slug_input = trim((string) ($row['roleSlug'] ?? ''));
+            $slug = sanitize_key($slug_input);
 
-            /*
-            |--------------------------------------------------------------------------
-            | ROLE
-            |--------------------------------------------------------------------------
-            */
-
-            if ($type === 'role') {
-
-                $slug = sanitize_key($row['roleSlug'] ?? '');
-
-                if (
-                    !$slug ||
-                    in_array($slug, $core_roles, true)
-                ) {
-                    return null;
-                }
-
-                /*
-                |--------------------------------------------------------------------------
-                | Role ID
-                |--------------------------------------------------------------------------
-                |
-                | Existing roles keep their ID.
-                | New roles receive a new UUID.
-                | Unknown IDs are ignored.
-                |
-                */
-
-                $id = '';
-
-                if (!empty($row['id'])) {
-
-                    $submitted_id = sanitize_text_field($row['id']);
-
-                    if (isset($valid_role_ids[$submitted_id])) {
-                        $id = $submitted_id;
-                    }
-
-                }
-
-                if (empty($id)) {
-                    $id = wp_generate_uuid4();
-                }
-
-                return [
-
-                    'id' => $id,
-
-                    'type' => 'role',
-
-                    'roleName' => sanitize_text_field($row['roleName'] ?? ''),
-
-                    'roleSlug' => $slug,
-
-                    'capabilities' => isset($row['capabilities']) && is_array($row['capabilities'])
-                        ? array_map('sanitize_key', $row['capabilities'])
-                        : []
-
+            if ($name === '') {
+                $validation_errors[] = [
+                    'index' => $index,
+                    'field' => 'roleName',
+                    'message' => __('Role name is required.', 'highland-software-custom-role-manager'),
+                ];
+            } elseif (strlen($name) > 100) {
+                $validation_errors[] = [
+                    'index' => $index,
+                    'field' => 'roleName',
+                    'message' => __('Role name must be 100 characters or fewer.', 'highland-software-custom-role-manager'),
                 ];
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | GROUPING
-            |--------------------------------------------------------------------------
-            */
-
-            if ($type === 'grouping') {
-
-                $group = sanitize_text_field($row['groupName'] ?? '');
-
-                return $group
-                    ? [
-                        'type'      => 'grouping',
-                        'groupName' => $group
-                    ]
-                    : null;
-            }
-
-            /*
-            |--------------------------------------------------------------------------
-            | SEPARATOR
-            |--------------------------------------------------------------------------
-            */
-
-            if ($type === 'separator') {
-                return [
-                    'type' => 'separator'
+            if ($slug === '' || !preg_match('/^[a-z0-9_]+$/', $slug_input) || strlen($slug) > 60) {
+                $validation_errors[] = [
+                    'index' => $index,
+                    'field' => 'roleSlug',
+                    'message' => __('Role slug must contain only lowercase letters, numbers, and underscores.', 'highland-software-custom-role-manager'),
                 ];
             }
 
-            return null;
+            if (in_array($slug, $core_roles, true)) {
+                $validation_errors[] = [
+                    'index' => $index,
+                    'field' => 'roleSlug',
+                    'message' => __('Default roles cannot be modified.', 'highland-software-custom-role-manager'),
+                ];
+            }
 
-        }, $raw_rows)));
+            $id = '';
 
+            if (!empty($row['id'])) {
+                $submitted_id = sanitize_text_field($row['id']);
+
+                if (isset($valid_role_ids[$submitted_id])) {
+                    $id = $submitted_id;
+                }
+            }
+
+            if ($id === '') {
+                $id = wp_generate_uuid4();
+            }
+
+            $existing_config = $current_lookup[$id] ?? null;
+            $existing_role = get_role($slug);
+
+            if (
+                $existing_role &&
+                (!$existing_config || ($existing_config['roleSlug'] ?? '') !== $slug) &&
+                !$existing_role->has_cap('hscrm_managed')
+            ) {
+                $validation_errors[] = [
+                    'index' => $index,
+                    'field' => 'roleSlug',
+                    'message' => __('That role slug is already owned by another role or plugin.', 'highland-software-custom-role-manager'),
+                ];
+            }
+
+            $rows[] = [
+                'id' => $id,
+                'type' => 'role',
+                'roleName' => $name,
+                'roleSlug' => $slug,
+                'capabilities' => isset($row['capabilities']) && is_array($row['capabilities'])
+                    ? hscrm_sanitize_role_capabilities($row['capabilities'])
+                    : [],
+            ];
+            continue;
+        }
+
+        if ($type === 'grouping') {
+            $group = trim(sanitize_text_field($row['groupName'] ?? ''));
+
+            if ($group === '') {
+                $validation_errors[] = [
+                    'index' => $index,
+                    'field' => 'groupName',
+                    'message' => __('Group name is required.', 'highland-software-custom-role-manager'),
+                ];
+            } else {
+                $rows[] = [
+                    'type' => 'grouping',
+                    'groupName' => $group,
+                ];
+            }
+            continue;
+        }
+
+        if ($type === 'separator') {
+            $rows[] = ['type' => 'separator'];
+            continue;
+        }
+
+        $validation_errors[] = [
+            'index' => $index,
+            'message' => __('Unknown role row type.', 'highland-software-custom-role-manager'),
+        ];
     }
 
-    if (!is_array($rows)) {
-        $rows = [];
+    if (!empty($validation_errors)) {
+        wp_send_json_error([
+            'message' => __('Please correct the highlighted role settings.', 'highland-software-custom-role-manager'),
+            'errors' => $validation_errors,
+        ], 400);
+        wp_die();
     }
 
     /*
@@ -567,6 +595,7 @@ add_action('wp_ajax_hscrm_save_roles', function () {
     */
 
     $seen = [];
+    $seen_names = [];
 
     foreach ($rows as $row) {
 
@@ -587,23 +616,168 @@ add_action('wp_ajax_hscrm_save_roles', function () {
         }
 
         $seen[$row['roleSlug']] = true;
+
+        $name_key = strtolower($row['roleName']);
+
+        if (isset($seen_names[$name_key])) {
+            wp_send_json_error([
+                'message' => __('Duplicate role name.', 'highland-software-custom-role-manager'),
+            ], 400);
+            wp_die();
+        }
+
+        $seen_names[$name_key] = true;
     }
 
     /*
     |--------------------------------------------------------------------------
-    | Save
+    | Destructive change confirmation and snapshot
     |--------------------------------------------------------------------------
     */
 
-    update_option('hscrm_roles', $rows);
+    $new_role_slugs = [];
 
-    // Always sync (even empty → removes all custom roles)
-    hscrm_sync_roles($rows);
+    foreach ($rows as $row) {
+        if (($row['type'] ?? '') === 'role') {
+            $new_role_slugs[] = $row['roleSlug'];
+        }
+    }
+
+    $previous_role_slugs = [];
+
+    foreach ($current_rows as $row) {
+        if (($row['type'] ?? '') === 'role' && !empty($row['roleSlug'])) {
+            $previous_role_slugs[] = sanitize_key($row['roleSlug']);
+        }
+    }
+
+    // Include any plugin-managed roles missing from the saved layout so they
+    // cannot be removed without the same confirmation and snapshot protection.
+    foreach ((array) wp_roles()->roles as $slug => $role_data) {
+        if (!empty($role_data['capabilities']['hscrm_managed'])) {
+            $previous_role_slugs[] = sanitize_key($slug);
+        }
+    }
+
+    $removed_role_slugs = array_values(array_diff(
+        array_unique($previous_role_slugs),
+        array_unique($new_role_slugs)
+    ));
+
+    $removed_roles = [];
+
+    foreach ($removed_role_slugs as $slug) {
+        $removed_roles[] = [
+            'slug' => $slug,
+            'name' => wp_roles()->roles[$slug]['name'] ?? $slug,
+            'user_count' => hscrm_get_role_user_count($slug),
+        ];
+    }
+
+    if (!empty($removed_roles) && !$confirm_destructive) {
+        wp_send_json_error([
+            'message' => __('This save will remove one or more roles. Confirmation is required.', 'highland-software-custom-role-manager'),
+            'requires_confirmation' => true,
+            'removed_roles' => $removed_roles,
+        ], 409);
+        wp_die();
+    }
+
+    $snapshot_id = '';
+
+    if (!empty($removed_role_slugs)) {
+        $snapshot_id = hscrm_create_role_snapshot(
+            $current_rows,
+            get_option('hscrm_preserve_roles_on_uninstall', true),
+            $removed_role_slugs
+        );
+
+        if (!$snapshot_id) {
+            wp_send_json_error([
+                'message' => __('Unable to create a recovery snapshot. Nothing was changed.', 'highland-software-custom-role-manager'),
+            ], 500);
+            wp_die();
+        }
+    }
+
+    $roles_changed = $current_rows !== $rows;
+
+    if ($roles_changed && !update_option('hscrm_roles', $rows)) {
+        wp_send_json_error([
+            'message' => __('Unable to persist the role configuration.', 'highland-software-custom-role-manager'),
+        ], 500);
+        wp_die();
+    }
+
+    $preserve_changed = (bool) get_option('hscrm_preserve_roles_on_uninstall', true)
+        !== $preserve_roles_on_uninstall;
+
+    if ($preserve_changed && !update_option('hscrm_preserve_roles_on_uninstall', $preserve_roles_on_uninstall)) {
+        if ($roles_changed) {
+            update_option('hscrm_roles', $current_rows);
+        }
+
+        wp_send_json_error([
+            'message' => __('Unable to persist the uninstall preference.', 'highland-software-custom-role-manager'),
+        ], 500);
+        wp_die();
+    }
+
+    $sync = hscrm_sync_roles($rows);
+
+    if (!empty($sync['errors'])) {
+        if ($snapshot_id) {
+            hscrm_restore_last_role_snapshot();
+        } else {
+            update_option('hscrm_roles', $current_rows);
+            hscrm_sync_roles($current_rows);
+        }
+
+        wp_send_json_error([
+            'message' => __('The role configuration could not be synchronized. Previous settings were restored.', 'highland-software-custom-role-manager'),
+            'errors' => $sync['errors'],
+        ], 500);
+        wp_die();
+    }
 
     wp_send_json_success([
-        'message' => __('Roles saved successfully.', 'highland-software-custom-role-manager')
+        'message' => __('Roles saved successfully.', 'highland-software-custom-role-manager'),
+        'created' => $sync['created'],
+        'updated' => $sync['updated'],
+        'removed' => $sync['removed'],
+        'removed_roles' => $removed_roles,
+        'snapshot_id' => $snapshot_id,
+        'preserve_roles_on_uninstall' => $preserve_roles_on_uninstall,
     ]);
 
+    wp_die();
+});
+
+/* =========================
+   RESTORE LAST SNAPSHOT
+========================= */
+add_action('wp_ajax_hscrm_restore_last_snapshot', function () {
+
+    check_ajax_referer('hscrm_ajax_nonce', 'nonce');
+
+    if (!hscrm_user_can_manage_roles()) {
+        wp_send_json_error(['message' => 'Unauthorized'], 403);
+        wp_die();
+    }
+
+    $result = hscrm_restore_last_role_snapshot();
+
+    if (is_wp_error($result)) {
+        wp_send_json_error([
+            'message' => $result->get_error_message(),
+        ], 404);
+        wp_die();
+    }
+
+    wp_send_json_success([
+        'message' => __('The previous role configuration was restored.', 'highland-software-custom-role-manager'),
+        'sync' => $result['sync'] ?? [],
+    ]);
     wp_die();
 });
 

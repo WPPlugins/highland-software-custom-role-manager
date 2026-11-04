@@ -2,8 +2,8 @@
 Contributors: jgrodgers
 Tags: user roles, role manager, capabilities, permissions, user management
 Requires at least: 5.4
-Tested up to: 7.0
-Stable tag: 1.0.5
+Tested up to: 7.1
+Stable tag: 1.0.6
 Requires PHP: 7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -73,6 +73,18 @@ The plugin logs role and capability changes, including who made the change and w
 4. Grouped roles display
 
 == Changelog ==
+
+= 1.0.6 =
+* Fixed: Corrected the client-side validation result so non-empty role configurations can be saved.
+* Fixed: Save controls now reliably return to an enabled "Save" state after successful or failed requests.
+* Fixed: Persisted the "Preserve custom roles on uninstall" setting through the role save workflow.
+* Improved: Added server-side validation for required role names, valid slugs, duplicate names, duplicate slugs, and role row types.
+* Improved: Prevented custom role saves from overwriting roles owned by WordPress core or third-party plugins.
+* Improved: Save operations now return structured results and restore the previous configuration when synchronization fails.
+* Added: Destructive saves require confirmation and create recoverable role/user assignment snapshots.
+* Added: Added an "Undo last destructive save" action for restoring the most recent snapshot.
+* Improved: Role builder lists are now scrollable within the content area, with automatic scrolling to newly added roles.
+* Improved: Added asset versioning updates so browsers load patched JavaScript and CSS files.
 
 = 1.0.5 =
 * New: Added immutable internal Role IDs to improve role tracking and prevent accidental role replacement.

@@ -115,7 +115,7 @@ function hscrm_page(){ ?>
 	</div>
 
 	<div id="hscrm-options-container"
-		 class="hscrm-full-width"
+		 class="hscrm-full-width hscrm-role-list"
 		 role="region"
 		 aria-describedby="hscrm-drag-instructions">
 	</div>
@@ -142,12 +142,16 @@ function hscrm_page(){ ?>
 
         </div>
 
-		<button id="hscrm-add-first-row" class="button button-secondary">
+		<button type="button" id="hscrm-add-first-row" class="button button-secondary">
 			<?php esc_html_e('Add Role','highland-software-custom-role-manager'); ?>
 		</button>
 
-		<button id="hscrm-save" class="button button-primary">
+		<button type="button" id="hscrm-save" class="button button-primary">
 			<?php esc_html_e('Save','highland-software-custom-role-manager'); ?>
+		</button>
+
+		<button type="button" id="hscrm-undo-save" class="button" style="display:none;">
+			<?php esc_html_e('Undo last destructive save','highland-software-custom-role-manager'); ?>
 		</button>
     <?php 
 	/*	

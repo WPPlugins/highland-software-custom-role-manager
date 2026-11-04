@@ -151,6 +151,7 @@ if (!$hscrm_preserve) {
  * These are safe to delete regardless of preservation setting
  */
 delete_option('hscrm_roles');
+delete_option('hscrm_role_snapshots');
 delete_option('hscrm_preserve_roles_on_uninstall');
 
 /**
@@ -160,7 +161,7 @@ delete_option('hscrm_preserve_roles_on_uninstall');
  */
 global $wpdb;
 
-$hscrm_logs_table = $wpdb->prefix . 'hscrm_logs';
+$hscrm_logs_table = esc_sql($wpdb->prefix . 'hscrm_logs');
 
-// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Uninstall must remove this plugin-owned table; the escaped identifier cannot be a value placeholder.
 $wpdb->query("DROP TABLE IF EXISTS {$hscrm_logs_table}");

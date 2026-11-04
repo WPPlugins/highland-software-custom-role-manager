@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 function hscrm_log_event($action, $data = []) {
     global $wpdb;
 
-    $table = $wpdb->prefix . 'hscrm_logs';
+    $table = esc_sql($wpdb->prefix . 'hscrm_logs');
 
     $user_id = get_current_user_id();
     $user = $user_id ? get_userdata($user_id) : null;
@@ -22,12 +22,10 @@ function hscrm_log_event($action, $data = []) {
         ? get_current_screen()->id
         : '';
     
-    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading admin page parameter only.
-    $source = isset( $_REQUEST['action'] )
-        ? sanitize_key(
-            wp_unslash( $_REQUEST['action'] )
-        )
-        : '';
+    // The log source is derived from the current execution context, not raw
+    // request data. This avoids treating an informational log field as form
+    // processing that requires nonce verification.
+    $source = wp_doing_ajax() ? 'ajax' : sanitize_key((string) current_filter());
 
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
     $wpdb->insert($table, [
@@ -43,6 +41,8 @@ function hscrm_log_event($action, $data = []) {
         'source'         => sanitize_text_field($source),
         'meta'           => !empty($data) ? wp_json_encode($data) : null,
     ]);
+
+    wp_cache_delete('hscrm_logs_200', 'hscrm');
 }
 
 add_action('hscrm_role_added_to_user', function($user_id, $role) {
@@ -70,15 +70,24 @@ function hscrm_render_logs_page() {
     }
 
     global $wpdb;
-    $table = $wpdb->prefix . 'hscrm_logs';
+    $table = esc_sql($wpdb->prefix . 'hscrm_logs');
 
-    /*
-    * phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is generated internally.,
-    * WordPress.DB.DirectDatabaseQuery.DirectQuery,
-    * WordPress.DB.DirectDatabaseQuery.NoCaching,
-    * PluginCheck.Security.DirectDB.UnescapedDBParameter
-    */
-    $logs = $wpdb->get_results("SELECT * FROM $table ORDER BY time DESC LIMIT 200");
+    $logs = wp_cache_get('hscrm_logs_200', 'hscrm');
+
+    if (false === $logs) {
+        // The table name is generated from the trusted WordPress table prefix;
+        // it cannot be supplied as a normal prepare() value placeholder.
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom plugin table identifier is escaped and has no WordPress CRUD abstraction.
+        $logs = $wpdb->get_results(
+            $wpdb->prepare("SELECT * FROM `{$table}` ORDER BY time DESC LIMIT %d", 200)
+        );
+
+        if (null === $logs) {
+            $logs = [];
+        }
+
+        wp_cache_set('hscrm_logs_200', $logs, 'hscrm', 30);
+    }
 
     echo '<div class="wrap">';
     echo '<h1>' .
@@ -187,14 +196,13 @@ add_action('admin_post_hscrm_clear_logs', function () {
     check_admin_referer('hscrm_clear_logs');
 
     global $wpdb;
-    $table = $wpdb->prefix . 'hscrm_logs';
+    $table = esc_sql($wpdb->prefix . 'hscrm_logs');
 
-    /*
-    * phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is generated internally,
-    * PluginCheck.Security.DirectDB.UnescapedDBParameter,
-    * WordPress.DB.DirectDatabaseQuery.DirectQuery
-    */
-    $wpdb->query("TRUNCATE TABLE $table");
+    // DELETE avoids a schema operation for a user-requested log clear and
+    // keeps the table available for subsequent inserts.
+    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom plugin table identifier is escaped and has no WordPress CRUD abstraction.
+    $wpdb->query("DELETE FROM `{$table}`");
+    wp_cache_delete('hscrm_logs_200', 'hscrm');
 
     wp_safe_redirect(
         admin_url(

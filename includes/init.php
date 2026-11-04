@@ -23,10 +23,10 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-$current = get_option('hscrm_db_version', '1.0.0');
+$hscrm_current_db_version = get_option('hscrm_db_version', '1.0.0');
 
-if (version_compare($current, HSCRM_VERSION, '<')) {
-    hscrm_upgrade($current);
+if (version_compare($hscrm_current_db_version, HSCRM_VERSION, '<')) {
+    hscrm_upgrade($hscrm_current_db_version);
 }
 
 /**

@@ -26,7 +26,15 @@ if (!defined('ABSPATH')) {
  *
  * @param array $saved_roles Builder configuration data
  */
-function hscrm_sync_roles($saved_roles){
+function hscrm_sync_roles($saved_roles) {
+
+    $result = [
+        'created' => 0,
+        'updated' => 0,
+        'removed' => 0,
+        'warnings' => [],
+        'errors' => [],
+    ];
 
     /**
      * Validate input
@@ -35,7 +43,7 @@ function hscrm_sync_roles($saved_roles){
      * - Prevents fatal errors if invalid data passed
      */
     if (!is_array($saved_roles)) {
-        return;
+        return $result;
     }
 
     /**
@@ -110,6 +118,7 @@ function hscrm_sync_roles($saved_roles){
         $caps = hscrm_sanitize_role_capabilities( $role_data['caps'] );
 
         $role_obj = get_role($slug);
+        $role_changed = false;
 
         /**
          * Create role if it does not exist
@@ -134,7 +143,14 @@ function hscrm_sync_roles($saved_roles){
                 $cap_array[$cap] = true;
             }
 
-            add_role($slug, $name, $cap_array);
+            $created_role = add_role($slug, $name, $cap_array);
+
+            if ($created_role) {
+                $result['created']++;
+            } else {
+                $result['errors'][] = sprintf('Unable to create role "%s".', $slug);
+            }
+
             continue;
         }
 
@@ -143,6 +159,7 @@ function hscrm_sync_roles($saved_roles){
          */
         if (!in_array($slug, $core_roles, true) && !$role_obj->has_cap('hscrm_managed')) {
             $role_obj->add_cap('hscrm_managed');
+            $role_changed = true;
         }
 
         /**
@@ -158,9 +175,15 @@ function hscrm_sync_roles($saved_roles){
             $existing_caps = $role_obj->capabilities;
 
             remove_role($slug);
-            add_role($slug, $name, $existing_caps);
+            $renamed_role = add_role($slug, $name, $existing_caps);
+
+            if (!$renamed_role) {
+                $result['errors'][] = sprintf('Unable to update role "%s".', $slug);
+                continue;
+            }
 
             $role_obj = get_role($slug);
+            $role_changed = true;
         }
 
 
@@ -181,6 +204,7 @@ function hscrm_sync_roles($saved_roles){
 
             if (!$role_obj->has_cap($cap)) {
                 $role_obj->add_cap($cap);
+                $role_changed = true;
 
                 hscrm_log_event('cap_added', [
                     'role' => $slug,
@@ -204,12 +228,17 @@ function hscrm_sync_roles($saved_roles){
 
             if (!in_array($cap, $caps, true)) {
                 $role_obj->remove_cap($cap);
+                $role_changed = true;
 
                 hscrm_log_event('cap_removed', [
                     'role' => $slug,
                     'capability' => $cap,
                 ]);
             }
+        }
+
+        if ($role_changed) {
+            $result['updated']++;
         }
     }
 
@@ -254,6 +283,149 @@ function hscrm_sync_roles($saved_roles){
             }
 
             remove_role($slug);
+            $result['removed']++;
         }
     }
+
+    return $result;
+}
+
+/**
+ * Create a recoverable snapshot before a destructive role save.
+ *
+ * @param array $config Saved builder configuration.
+ * @param bool  $preserve_roles_on_uninstall Current uninstall preference.
+ * @param array $role_slugs Role slugs that may be removed.
+ * @return string|false Snapshot ID or false on failure.
+ */
+function hscrm_create_role_snapshot($config, $preserve_roles_on_uninstall, $role_slugs) {
+
+    $role_slugs = array_values(array_unique(array_filter(array_map('sanitize_key', (array) $role_slugs))));
+    $role_data = [];
+    $user_roles = [];
+    $wp_roles = wp_roles();
+
+    foreach ($role_slugs as $slug) {
+        $role = get_role($slug);
+
+        if (!$role) {
+            continue;
+        }
+
+        $role_data[$slug] = [
+            'name' => $wp_roles->roles[$slug]['name'] ?? $slug,
+            'capabilities' => (array) $role->capabilities,
+        ];
+
+        $user_ids = get_users([
+            'role' => $slug,
+            'fields' => 'ids',
+            'number' => -1,
+        ]);
+
+        foreach ((array) $user_ids as $user_id) {
+            $user = get_userdata($user_id);
+
+            if ($user) {
+                $user_roles[(string) $user_id] = array_values((array) $user->roles);
+            }
+        }
+    }
+
+    $snapshot_id = wp_generate_uuid4();
+    $snapshots = get_option('hscrm_role_snapshots', []);
+
+    if (!is_array($snapshots)) {
+        $snapshots = [];
+    }
+
+    $snapshots[] = [
+        'id' => $snapshot_id,
+        'created_at' => current_time('mysql'),
+        'created_by' => get_current_user_id(),
+        'config' => is_array($config) ? $config : [],
+        'preserve_roles_on_uninstall' => (bool) $preserve_roles_on_uninstall,
+        'roles' => $role_data,
+        'user_roles' => $user_roles,
+    ];
+
+    $snapshots = array_slice($snapshots, -10);
+
+    if (!update_option('hscrm_role_snapshots', $snapshots)) {
+        $stored = get_option('hscrm_role_snapshots', []);
+
+        if (!is_array($stored) || !array_filter($stored, function ($snapshot) use ($snapshot_id) {
+            return is_array($snapshot) && ($snapshot['id'] ?? '') === $snapshot_id;
+        })) {
+            return false;
+        }
+    }
+
+    return $snapshot_id;
+}
+
+/**
+ * Restore the most recent role snapshot.
+ *
+ * @return array|WP_Error Restore result or error.
+ */
+function hscrm_restore_last_role_snapshot() {
+
+    $snapshots = get_option('hscrm_role_snapshots', []);
+
+    if (!is_array($snapshots) || empty($snapshots)) {
+        return new WP_Error(
+            'hscrm_no_snapshot',
+            __('No role snapshot is available to restore.', 'highland-software-custom-role-manager')
+        );
+    }
+
+    $snapshot = array_pop($snapshots);
+    $config = is_array($snapshot['config'] ?? null) ? $snapshot['config'] : [];
+
+    if (!update_option('hscrm_roles', $config) && get_option('hscrm_roles', []) !== $config) {
+        return new WP_Error(
+            'hscrm_restore_roles_failed',
+            __('Unable to restore the saved role configuration.', 'highland-software-custom-role-manager')
+        );
+    }
+
+    $preserve_value = !empty($snapshot['preserve_roles_on_uninstall']);
+
+    if (
+        !update_option('hscrm_preserve_roles_on_uninstall', $preserve_value) &&
+        (bool) get_option('hscrm_preserve_roles_on_uninstall', true) !== $preserve_value
+    ) {
+        return new WP_Error(
+            'hscrm_restore_preference_failed',
+            __('Unable to restore the uninstall preference.', 'highland-software-custom-role-manager')
+        );
+    }
+
+    $sync = hscrm_sync_roles($config);
+
+    foreach ((array) ($snapshot['user_roles'] ?? []) as $user_id => $roles) {
+        $user = new WP_User(absint($user_id));
+        $roles = array_values(array_unique(array_filter(array_map('sanitize_key', (array) $roles))));
+        $roles = array_values(array_filter($roles, function ($role) {
+            return get_role($role) !== null;
+        }));
+
+        if (!$user->exists() || empty($roles)) {
+            continue;
+        }
+
+        $user->set_role($roles[0]);
+
+        foreach (array_slice($roles, 1) as $role) {
+            $user->add_role($role);
+        }
+    }
+
+    update_option('hscrm_role_snapshots', $snapshots);
+
+    return [
+        'sync' => $sync,
+        'snapshot_id' => $snapshot['id'] ?? '',
+    ];
 }

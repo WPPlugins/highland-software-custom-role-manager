@@ -209,6 +209,8 @@ const hscrmData = {
         }
       }
     });
+
+    return !hasError;
   },
 
   /**

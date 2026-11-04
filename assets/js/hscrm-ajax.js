@@ -8,7 +8,7 @@ const __ =
   };
 
 const hscrmAjax = {
-  request(data, cb) {
+  request(data, cb, errorCb) {
     const payload = {
       ...data,
       nonce: hscrm_ajax_object.nonce,
@@ -95,6 +95,10 @@ const hscrmAjax = {
         jQuery("#hscrm-save")
           .prop("disabled", false)
           .text(__("Error – Retry", "highland-software-custom-role-manager"));
+
+        if (typeof errorCb === "function") {
+          errorCb((res && res.data) || {}, res);
+        }
       })
       .fail((xhr) => {
         hscrmNotify.error(
@@ -104,6 +108,13 @@ const hscrmAjax = {
         jQuery("#hscrm-save")
           .prop("disabled", false)
           .text(__("Error – Retry", "highland-software-custom-role-manager"));
+
+        if (typeof errorCb === "function") {
+          errorCb(
+            { message: __("Server error", "highland-software-custom-role-manager") },
+            xhr
+          );
+        }
       });
   },
 };

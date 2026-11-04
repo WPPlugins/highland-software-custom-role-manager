@@ -14,7 +14,19 @@ const hscrmEvents = {
       // Determine current row count for indexing
       const count = jQuery("#hscrm-options-container .draggable-item").length;
 
-      hscrmUI.addRow(count, false, hscrm.announce);
+      hscrmUI.addRow(count, false, hscrm.announce, (row) => {
+        const list = jQuery("#hscrm-options-container");
+
+        if (list.length && row && row.length) {
+          const targetScroll = Math.max(
+            0,
+            list.scrollTop() + row.position().top - 16
+          );
+
+          list.stop(true).animate({ scrollTop: targetScroll }, 300);
+          row.find(".option-type").trigger("focus");
+        }
+      });
     });
 
     /**
@@ -437,25 +449,107 @@ const hscrmEvents = {
       if (rows.length && !hscrmData.checkDuplicates()) {
         return;
       }
-      btn
-        .prop("disabled", true)
-        .text(__("Saving...", "highland-software-custom-role-manager"));
-      hscrmAjax.request(
-        {
-          action: "hscrm_save_roles",
-          rows: rows,
-          roles_json: JSON.stringify(rows),
-        },
-        () => {
-          btn.text(__("Saved", "highland-software-custom-role-manager"));
+      const saveRows = (confirmDestructive) => {
+        btn
+          .prop("disabled", true)
+          .text(__("Saving...", "highland-software-custom-role-manager"));
 
-          clearDirty();
+        hscrmAjax.request(
+          {
+            action: "hscrm_save_roles",
+            rows: rows,
+            roles_json: JSON.stringify(rows),
+            confirm_destructive: confirmDestructive ? 1 : 0,
+            preserve_roles_on_uninstall: jQuery("#hscrm-preserve-roles").prop(
+              "checked"
+            )
+              ? 1
+              : 0,
+          },
+          (result) => {
+            btn.text(__("Saved", "highland-software-custom-role-manager"));
 
-          setTimeout(() => {
+            clearDirty();
+
+            if (result && result.snapshot_id && result.removed > 0) {
+              jQuery("#hscrm-undo-save").show();
+            }
+
+            setTimeout(() => {
+              btn
+                .prop("disabled", false)
+                .text(__("Save", "highland-software-custom-role-manager"));
+            }, 1500);
+          },
+          (error) => {
             btn
               .prop("disabled", false)
               .text(__("Save", "highland-software-custom-role-manager"));
-          }, 1500);
+
+            if (error && error.requires_confirmation) {
+              const removed = (error.removed_roles || [])
+                .map((role) => `${role.name} (${role.user_count} users)`)
+                .join("\n");
+
+              const confirmed = window.confirm(
+                __(
+                  "This will remove the following roles and reassign affected users to the default role:\n\n",
+                  "highland-software-custom-role-manager"
+                ) +
+                  removed +
+                  "\n\n" +
+                  __(
+                    "A recovery snapshot will be created. Continue?",
+                    "highland-software-custom-role-manager"
+                  )
+              );
+
+              if (confirmed) {
+                saveRows(true);
+              }
+              return;
+            }
+
+            if (error && error.message) {
+              hscrmNotify.error(error.message);
+            }
+          }
+        );
+      };
+
+      saveRows(false);
+    });
+
+    jQuery(document).on("click", "#hscrm-undo-save", function () {
+      const undoBtn = jQuery(this);
+
+      undoBtn.prop("disabled", true);
+
+      hscrmAjax.request(
+        { action: "hscrm_restore_last_snapshot" },
+        (result) => {
+          undoBtn.hide().prop("disabled", false);
+          clearDirty();
+
+          if (typeof hscrm !== "undefined") {
+            hscrm.loadRoles();
+          }
+
+          hscrmNotify.success(
+            result && result.message
+              ? result.message
+              : __(
+                  "The previous role configuration was restored.",
+                  "highland-software-custom-role-manager"
+                )
+          );
+        },
+        (error) => {
+          undoBtn.prop("disabled", false);
+
+          if (error && error.message) {
+            hscrmNotify.error(error.message);
+          }
         }
       );
     });
@@ -491,18 +585,20 @@ const hscrmEvents = {
 
       beforeUnloadAttached = true;
 
-      window.addEventListener("beforeunload", function (e) {
-        if (hscrmAllowUnload) {
-          return;
-        }
+      window.addEventListener("beforeunload", beforeUnloadHandler);
+    }
 
-        if (!hscrmDirty) {
-          return;
-        }
+    function beforeUnloadHandler(e) {
+      if (hscrmAllowUnload) {
+        return;
+      }
 
-        e.preventDefault();
-        e.returnValue = "";
-      });
+      if (!hscrmDirty) {
+        return;
+      }
+
+      e.preventDefault();
+      e.returnValue = "";
     }
 
     function detachBeforeUnload() {

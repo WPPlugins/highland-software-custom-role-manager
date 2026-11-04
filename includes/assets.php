@@ -108,7 +108,7 @@ add_action('admin_enqueue_scripts', function ($hook) {
         'hscrm-style',
         HSCRM_URL . 'assets/css/style.css',
         [],
-        '1.0'
+        HSCRM_VERSION
     );
 
     /**
