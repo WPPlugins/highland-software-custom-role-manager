@@ -259,10 +259,6 @@ add_action('wp_ajax_hscrm_load_roles', function () {
 
     unset($item);
 
-    if ($config_updated) {
-        update_option('hscrm_roles', $config);
-    }
-
     // 4. Loop config (preserve structure)
     foreach ($config as $item) {
 
@@ -307,19 +303,39 @@ add_action('wp_ajax_hscrm_load_roles', function () {
             return $cap !== 'hscrm_managed';
         }));
 
+        // Persist auto-discovered roles so their IDs are available during the
+        // first save on a new site. Without this, the UI displays a temporary
+        // ID while the save handler sees an empty configuration and treats
+        // every discovered role as an unowned/new role.
+        $role_id = wp_generate_uuid4();
+        $imported_role = [
+            'id'           => $role_id,
+            'type'         => 'role',
+            'roleName'     => sanitize_text_field($role['name']),
+            'roleSlug'     => sanitize_key($role_key),
+            'capabilities' => $caps,
+        ];
+
+        $config[] = $imported_role;
+        $config_updated = true;
+
         $output[] = [
             'type' => 'role',
             'key'  => $role_key,
             'name' => $role['name'],
             'capabilities' => $caps,
             'settings' => [
-                'id'      => wp_generate_uuid4(),
+                'id'      => $role_id,
                 'order'   => 999,
                 'hidden'  => false,
                 'roleSlug'=> $role_key,
                 'roleName'=> $role['name']
             ]
         ];
+    }
+
+    if ($config_updated) {
+        update_option('hscrm_roles', $config);
     }
 
     // 6. OPTIONAL: Only sort roles if you want — BUT

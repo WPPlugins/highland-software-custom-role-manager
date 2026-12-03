@@ -573,6 +573,11 @@ const hscrmEvents = {
       detachBeforeUnload();
     }
 
+    // Core loads saved roles asynchronously and needs to clear this state
+    // after the initial render. Expose only this narrow helper instead of
+    // leaking the entire dirty-state implementation.
+    window.hscrmClearDirty = clearDirty;
+
     /**
      * Warn user before leaving page if unsaved changes exist
      */

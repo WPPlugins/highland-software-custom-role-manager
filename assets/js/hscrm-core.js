@@ -247,7 +247,9 @@ const hscrm = {
           }
         });
       });
-      clearDirty();
+      if (typeof window.hscrmClearDirty === "function") {
+        window.hscrmClearDirty();
+      }
     });
   },
 };

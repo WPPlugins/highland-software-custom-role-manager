@@ -3,7 +3,7 @@ Contributors: jgrodgers
 Tags: user roles, role manager, capabilities, permissions, user management
 Requires at least: 5.4
 Tested up to: 7.1
-Stable tag: 1.0.6
+Stable tag: 1.0.7
 Requires PHP: 7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -73,6 +73,10 @@ The plugin logs role and capability changes, including who made the change and w
 4. Grouped roles display
 
 == Changelog ==
+
+= 1.0.7 = 
+* Fixed: Corrected the client-side validation result where roles added with add_role were treated as duplicates
+
 
 = 1.0.6 =
 * Fixed: Corrected the client-side validation result so non-empty role configurations can be saved.
